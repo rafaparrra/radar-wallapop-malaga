@@ -1,0 +1,61 @@
+name: Radar Wallapop Manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "barrer (ya publicados) o vigilar (nuevos en bucle corto)"
+        required: true
+        default: "barrer"
+        type: choice
+        options:
+          - barrer
+          - vigilar
+      presupuesto:
+        description: "Presupuesto máximo (€) (0 = sin límite)"
+        required: true
+        default: "300"
+        type: string
+      margen:
+        description: "Beneficio mínimo (€)"
+        required: true
+        default: "30"
+        type: string
+      minutos:
+        description: "Duración si eliges vigilar (en minutos)"
+        required: true
+        default: "5"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  ejecutar-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        run: pip install requests
+
+      - name: Ejecutar radar Wallapop
+        run: |
+          python bot_action.py \
+            --modo "${{ inputs.modo }}" \
+            --presupuesto "${{ inputs.presupuesto }}" \
+            --margen "${{ inputs.margen }}" \
+            --minutos "${{ inputs.minutos }}"
+
+      - name: Guardar historial de vistos
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add historial.db
+          git diff --staged --quiet || (git commit -m "Actualizar historial vistos" && git push)
