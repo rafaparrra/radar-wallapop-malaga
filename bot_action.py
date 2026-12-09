@@ -1,0 +1,326 @@
+import argparse
+import json
+import math
+import os
+import random
+import re
+import sqlite3
+import time
+import unicodedata
+import requests
+
+CONFIG_FILE = "config.json"
+DB_FILE = "historial.db"
+LAT_BASE = 36.6918
+LON_BASE = -4.4535
+
+DEFAULT_CONFIG = {
+    "ntfy_topic": "chollos_iphone_malaga_rafaparrra",
+    "ntfy_cmd_topic": "ordenes_iphone_rafaparrra",
+    "presupuesto_max": 300.0,
+    "margen_min": 30.0,
+    "blacklist": [
+        "roto", "rota", "pantalla rota", "cristal roto", "icloud", "bloqueado",
+        "para piezas", "despiece", "no enciende", "con fallo", "tiene fallo",
+        "funda ", "carcasa ", "caja vacia", "solo caja", "protector ",
+        "replica", "clon", "pieza desconocida",
+        "face id no", "true tone no", "tapa trasera rota", "chasis doblado"
+    ],
+    "precios": [
+        {"modelo": "iPhone 17", "capacidad_gb": 256, "precio_venta": 665},
+        {"modelo": "iPhone 17", "capacidad_gb": 512, "precio_venta": 705},
+        {"modelo": "iPhone 17 Pro", "capacidad_gb": 256, "precio_venta": 850},
+        {"modelo": "iPhone 17 Pro", "capacidad_gb": 512, "precio_venta": 890},
+        {"modelo": "iPhone 17 Pro Max", "capacidad_gb": 256, "precio_venta": 920},
+        {"modelo": "iPhone 17 Pro Max", "capacidad_gb": 512, "precio_venta": 965},
+        {"modelo": "iPhone 16", "capacidad_gb": 128, "precio_venta": 450},
+        {"modelo": "iPhone 16", "capacidad_gb": 256, "precio_venta": 520},
+        {"modelo": "iPhone 16", "capacidad_gb": 512, "precio_venta": 570},
+        {"modelo": "iPhone 16 Plus", "capacidad_gb": 128, "precio_venta": 475},
+        {"modelo": "iPhone 16 Plus", "capacidad_gb": 256, "precio_venta": 555},
+        {"modelo": "iPhone 16 Plus", "capacidad_gb": 512, "precio_venta": 600},
+        {"modelo": "iPhone 16 Pro", "capacidad_gb": 128, "precio_venta": 530},
+        {"modelo": "iPhone 16 Pro", "capacidad_gb": 256, "precio_venta": 570},
+        {"modelo": "iPhone 16 Pro", "capacidad_gb": 512, "precio_venta": 640},
+        {"modelo": "iPhone 16 Pro Max", "capacidad_gb": 256, "precio_venta": 670},
+        {"modelo": "iPhone 16 Pro Max", "capacidad_gb": 512, "precio_venta": 710},
+        {"modelo": "iPhone 15", "capacidad_gb": 128, "precio_venta": 340},
+        {"modelo": "iPhone 15", "capacidad_gb": 256, "precio_venta": 390},
+        {"modelo": "iPhone 15", "capacidad_gb": 512, "precio_venta": 430},
+        {"modelo": "iPhone 15 Plus", "capacidad_gb": 128, "precio_venta": 370},
+        {"modelo": "iPhone 15 Plus", "capacidad_gb": 256, "precio_venta": 440},
+        {"modelo": "iPhone 15 Plus", "capacidad_gb": 512, "precio_venta": 465},
+        {"modelo": "iPhone 15 Pro", "capacidad_gb": 128, "precio_venta": 435},
+        {"modelo": "iPhone 15 Pro", "capacidad_gb": 256, "precio_venta": 460},
+        {"modelo": "iPhone 15 Pro", "capacidad_gb": 512, "precio_venta": 500},
+        {"modelo": "iPhone 15 Pro Max", "capacidad_gb": 256, "precio_venta": 510},
+        {"modelo": "iPhone 15 Pro Max", "capacidad_gb": 512, "precio_venta": 570},
+        {"modelo": "iPhone 14 Plus", "capacidad_gb": 128, "precio_venta": 270},
+        {"modelo": "iPhone 14 Plus", "capacidad_gb": 256, "precio_venta": 310},
+        {"modelo": "iPhone 14 Plus", "capacidad_gb": 512, "precio_venta": 345},
+        {"modelo": "iPhone 14 Pro", "capacidad_gb": 128, "precio_venta": 350},
+        {"modelo": "iPhone 14 Pro", "capacidad_gb": 256, "precio_venta": 385},
+        {"modelo": "iPhone 14 Pro", "capacidad_gb": 512, "precio_venta": 420},
+        {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 128, "precio_venta": 375},
+        {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 256, "precio_venta": 420},
+        {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 512, "precio_venta": 455},
+        {"modelo": "iPhone 14", "capacidad_gb": 128, "precio_venta": 245},
+        {"modelo": "iPhone 14", "capacidad_gb": 256, "precio_venta": 285},
+        {"modelo": "iPhone 14", "capacidad_gb": 512, "precio_venta": 320},
+        {"modelo": "iPhone 13", "capacidad_gb": 128, "precio_venta": 185},
+        {"modelo": "iPhone 13", "capacidad_gb": 256, "precio_venta": 220},
+        {"modelo": "iPhone 13", "capacidad_gb": 512, "precio_venta": 250},
+        {"modelo": "iPhone 13 Pro", "capacidad_gb": 128, "precio_venta": 285},
+        {"modelo": "iPhone 13 Pro", "capacidad_gb": 256, "precio_venta": 305},
+        {"modelo": "iPhone 13 Pro", "capacidad_gb": 512, "precio_venta": 330},
+        {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 128, "precio_venta": 305},
+        {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 256, "precio_venta": 330},
+        {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 512, "precio_venta": 350},
+    ]
+}
+
+def cargar_config():
+    if not os.path.exists(CONFIG_FILE):
+        return json.loads(json.dumps(DEFAULT_CONFIG))
+    try:
+        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+            for k, v in DEFAULT_CONFIG.items():
+                if k not in cfg:
+                    cfg[k] = v
+            return cfg
+    except Exception:
+        return json.loads(json.dumps(DEFAULT_CONFIG))
+
+def limpiar(texto):
+    t = unicodedata.normalize("NFD", str(texto).lower())
+    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+
+def distancia_parque(lat, lon):
+    r = 6371
+    p1, p2 = math.radians(LAT_BASE), math.radians(float(lat))
+    dp = math.radians(float(lat) - LAT_BASE)
+    dl = math.radians(float(lon) - LON_BASE)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+def obtener_distancia_item(item):
+    loc = item.get("location") or {}
+    lat, lon = loc.get("latitude"), loc.get("longitude")
+    if lat is not None and lon is not None:
+        try:
+            return distancia_parque(lat, lon)
+        except (TypeError, ValueError):
+            pass
+    ciudad = limpiar(loc.get("city") or "")
+    if ciudad in ("malaga", "malaga capital"):
+        return 5.0
+    return 99999.0
+
+def enviar_ntfy(topic, mensaje, titulo_push="Alerta Wallapop", url_anuncio=None, priority="high", tags="iphone,moneybag"):
+    try:
+        headers = {"Title": titulo_push, "Priority": priority, "Tags": tags}
+        if url_anuncio:
+            headers["Click"] = url_anuncio
+        r = requests.post(
+            f"https://ntfy.sh/{topic}",
+            data=mensaje.encode("utf-8"),
+            headers=headers,
+            timeout=10,
+        )
+        return r.status_code == 200
+    except Exception:
+        return False
+
+def obtener_busquedas(cfg, presupuesto_max, margen_min):
+    precios = cfg.get("precios", [])
+    if presupuesto_max > 0:
+        modelos_posibles = {
+            x["modelo"] for x in precios
+            if (x["precio_venta"] - margen_min) <= presupuesto_max or x["precio_venta"] <= presupuesto_max + 150
+        }
+        return sorted({m.split()[0] + " " + m.split()[1] for m in modelos_posibles if len(m.split()) >= 2}, reverse=True)
+    return sorted({m["modelo"].split()[0] + " " + m["modelo"].split()[1] for m in precios if len(m["modelo"].split()) >= 2}, reverse=True)
+
+def buscar_wallapop(query, order_by="newest", min_price=None, max_price=None):
+    time.sleep(random.uniform(1.5, 3.0))
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "X-DeviceOS": "0",
+        "Origin": "https://es.wallapop.com",
+        "Referer": "https://es.wallapop.com/",
+    }
+    params = {
+        "keywords": query,
+        "latitude": LAT_BASE,
+        "longitude": LON_BASE,
+        "order_by": order_by,
+        "source": "search_box",
+    }
+    if min_price is not None:
+        params["min_sale_price"] = min_price
+    if max_price is not None and max_price > 0:
+        params["max_sale_price"] = max_price
+
+    r = requests.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
+    r.raise_for_status()
+    data = r.json()
+    items = data.get("data", {}).get("section", {}).get("payload", {}).get("items", [])
+    if not items:
+        for k in ("search_objects", "items", "products", "results"):
+            if isinstance(data.get(k), list):
+                items = data[k]
+                break
+    return items
+
+def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
+    ad_id = str(item.get("id") or item.get("web_slug") or "")
+    if not ad_id or db.execute("SELECT 1 FROM vistos WHERE id=?", (ad_id,)).fetchone():
+        return False
+
+    titulo = item.get("title") or ""
+    desc = item.get("description") or ""
+    texto = limpiar(f"{titulo} {desc}")
+
+    blacklist = [limpiar(w) for w in cfg.get("blacklist", [])]
+    if any(p in texto for p in blacklist):
+        return False
+
+    precios = cfg.get("precios", [])
+    nombres_modelos = sorted({x["modelo"] for x in precios}, key=len, reverse=True)
+    modelo = next((m for m in nombres_modelos if limpiar(m) in texto), None)
+    if not modelo:
+        return False
+
+    filas = [x for x in precios if x["modelo"] == modelo]
+    match = re.search(r"(?<!\d)(128|256|512)\s*(?:gb|g\b)", texto)
+    inferido = not match
+    gb = int(match.group(1)) if match else min(x["capacidad_gb"] for x in filas)
+    fila = next((x for x in filas if x["capacidad_gb"] == gb), None)
+    if not fila:
+        return False
+
+    precio = item.get("price")
+    if isinstance(precio, dict):
+        precio = precio.get("amount")
+    try:
+        precio = float(str(precio).replace(",", "."))
+    except (TypeError, ValueError):
+        return False
+
+    if precio < 0.45 * fila["precio_venta"]:
+        return False
+
+    loc = item.get("location") or {}
+    ciudad = loc.get("city") or loc.get("region") or "Desconocida"
+    lat, lon = loc.get("latitude"), loc.get("longitude")
+    local = limpiar(ciudad) in ("malaga", "malaga capital")
+    dist = None
+    if lat is not None and lon is not None:
+        try:
+            dist = distancia_parque(lat, lon)
+            local = local or dist <= 25
+        except (TypeError, ValueError):
+            pass
+
+    envio = not local
+    coste_real = precio + (20 if envio else 0)
+
+    if presupuesto_max > 0 and coste_real > presupuesto_max:
+        return False
+
+    beneficio = fila["precio_venta"] - coste_real
+    if beneficio < margen_min:
+        return False
+
+    slug = item.get("web_slug") or ad_id
+    url = f"https://es.wallapop.com/item/{slug}"
+    nota_gb = " [GB no especificados - base]" if inferido else ""
+    nota_envio = "Envío +20 € incluido" if envio else "En mano Málaga"
+    ubicacion_txt = f"{ciudad} ({dist:.1f} km desde 29004)" if dist is not None else ciudad
+
+    mensaje = (
+        f"{modelo} {gb} GB{nota_gb}\n"
+        f"Coste en tu casa: {coste_real:.0f} € ({nota_envio})\n"
+        f"Venta asegurada: {fila['precio_venta']} €\n"
+        f"BENEFICIO LIMPIO: +{beneficio:.0f} €\n"
+        f"Ubicación: {ubicacion_txt}\n"
+        f"{url}"
+    )
+
+    titulo_push = f"[{dist:.1f} km] {modelo} (+{beneficio:.0f} EUR)" if dist is not None else f"{modelo} (+{beneficio:.0f} EUR)"
+
+    if enviar_ntfy(cfg["ntfy_topic"], mensaje, titulo_push, url):
+        db.execute("INSERT OR IGNORE INTO vistos(id) VALUES (?)", (ad_id,))
+        db.commit()
+        dist_txt = f"{dist:.1f} km" if dist is not None else "? km"
+        print(f"[{dist_txt}] CHOLLO: {modelo} {gb}GB -> {coste_real:.0f}€ | +{beneficio:.0f}€")
+        return True
+    return False
+
+def ejecutar_pasada(modo, presupuesto_max, margen_min, minutos_vigilancia):
+    cfg = cargar_config()
+    db = sqlite3.connect(DB_FILE)
+    db.execute("CREATE TABLE IF NOT EXISTS vistos (id TEXT PRIMARY KEY)")
+    db.commit()
+
+    busquedas = obtener_busquedas(cfg, presupuesto_max, margen_min)
+    total_revisados = 0
+    total_chollos = 0
+
+    if modo == "barrer":
+        todos_ads = {}
+        for q in busquedas:
+            try:
+                for order in ("closest", "price_low_to_high"):
+                    ads = buscar_wallapop(q, order_by=order, min_price=90, max_price=int(presupuesto_max) if presupuesto_max > 0 else None)
+                    for ad in ads:
+                        ad_id = str(ad.get("id") or ad.get("web_slug") or "")
+                        if ad_id:
+                            todos_ads[ad_id] = ad
+            except Exception as e:
+                print(f"[!] Error barriendo {q}: {e}")
+
+        lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
+        total_revisados = len(lista_ordenada)
+        for ad in lista_ordenada:
+            if evaluar_item(ad, db, presupuesto_max, margen_min):
+                total_chollos += 1
+    else:
+        fin = time.time() + max(1, minutos_vigilancia) * 60
+        while True:
+            todos_ads = {}
+            for q in busquedas:
+                try:
+                    ads = buscar_wallapop(q, order_by="newest")
+                    for ad in ads:
+                        ad_id = str(ad.get("id") or ad.get("web_slug") or "")
+                        if ad_id:
+                            todos_ads[ad_id] = ad
+                except Exception as e:
+                    print(f"[!] Error buscando {q}: {e}")
+
+            lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
+            total_revisados += len(lista_ordenada)
+            for ad in lista_ordenada:
+                if evaluar_item(ad, db, presupuesto_max, margen_min):
+                    total_chollos += 1
+
+            if time.time() >= fin:
+                break
+            time.sleep(25)
+
+    db.close()
+    resumen = f"Modo {modo}: {total_revisados} anuncios revisados | {total_chollos} chollos enviados."
+    print(resumen)
+    enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar GitHub finalizado", priority="default", tags="white_check_mark")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--modo", default="barrer", choices=["barrer", "vigilar"])
+    parser.add_argument("--presupuesto", type=float, default=300.0)
+    parser.add_argument("--margen", type=float, default=30.0)
+    parser.add_argument("--minutos", type=int, default=5)
+    args = parser.parse_args()
+    ejecutar_pasada(args.modo, args.presupuesto, args.margen, args.minutos)
