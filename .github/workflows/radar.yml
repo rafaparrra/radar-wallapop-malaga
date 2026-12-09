@@ -11,6 +11,7 @@ on:
         options:
           - barrer
           - vigilar
+          - configurar
       presupuesto:
         description: "Presupuesto máximo (€) (0 = sin límite)"
         required: true
