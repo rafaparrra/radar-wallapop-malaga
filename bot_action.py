@@ -11,6 +11,7 @@ import requests
 
 CONFIG_FILE = "config.json"
 DB_FILE = "historial.db"
+STATE_FILE = "ntfy_state.json"
 LAT_BASE = 36.6918
 LON_BASE = -4.4535
 
@@ -79,9 +80,22 @@ DEFAULT_CONFIG = {
     ]
 }
 
+CHULETA_COMANDOS = (
+    "COMANDOS DISPONIBLES:\n"
+    "• estado -> Ver presupuesto, margen y bloqueos\n"
+    "• presupuesto 350 -> Fijar máximo € (0 = sin límite)\n"
+    "• margen 40 -> Fijar beneficio mínimo €\n"
+    "• bloquear palabra -> Añadir a lista negra\n"
+    "• desbloquear palabra -> Quitar de lista negra\n"
+    "• precio iphone 15 pro 256 480 -> Actualizar venta\n"
+    "• limpiar -> Vaciar historial de vistos"
+)
+
 def cargar_config():
     if not os.path.exists(CONFIG_FILE):
-        return json.loads(json.dumps(DEFAULT_CONFIG))
+        cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+        guardar_config(cfg)
+        return cfg
     try:
         with open(CONFIG_FILE, "r", encoding="utf-8") as f:
             cfg = json.load(f)
@@ -91,6 +105,10 @@ def cargar_config():
             return cfg
     except Exception:
         return json.loads(json.dumps(DEFAULT_CONFIG))
+
+def guardar_config(cfg):
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
 
 def limpiar(texto):
     t = unicodedata.normalize("NFD", str(texto).lower())
@@ -131,6 +149,123 @@ def enviar_ntfy(topic, mensaje, titulo_push="Alerta Wallapop", url_anuncio=None,
         return r.status_code == 200
     except Exception:
         return False
+
+def procesar_comandos_pendientes(cfg, db):
+    topic = cfg.get("ntfy_cmd_topic", "ordenes_iphone_rafaparrra")
+    ultimo_ts = 0
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                ultimo_ts = int(json.load(f).get("last_ts", 0))
+        except Exception:
+            ultimo_ts = 0
+
+    try:
+        r = requests.get(f"https://ntfy.sh/{topic}/json?poll=1&since=24h", timeout=15)
+        r.raise_for_status()
+    except Exception as e:
+        print(f"[!] No se pudieron leer órdenes ntfy: {e}")
+        return False
+
+    nuevo_ts = ultimo_ts
+    hubo_cambios = False
+
+    for linea in r.text.splitlines():
+        if not linea.strip():
+            continue
+        try:
+            evento = json.loads(linea)
+        except Exception:
+            continue
+
+        if evento.get("event") != "message":
+            continue
+
+        ts = int(evento.get("time", 0))
+        if ts <= ultimo_ts:
+            continue
+        if ts > nuevo_ts:
+            nuevo_ts = ts
+
+        titulo = evento.get("title") or ""
+        if titulo in ("Radar GitHub finalizado", "Respuesta Radar", "Chuleta Radar"):
+            continue
+
+        msg_orig = (evento.get("message") or "").strip()
+        cmd = limpiar(msg_orig)
+        if not cmd:
+            continue
+
+        print(f"[CMD ntfy] {msg_orig}")
+
+        if cmd in ("?", "ayuda", "help", "comandos"):
+            enviar_ntfy(topic, CHULETA_COMANDOS, titulo_push="Chuleta Radar", priority="default", tags="information_source")
+
+        elif cmd == "estado":
+            bl = ", ".join(cfg.get("blacklist", []))
+            res = (
+                f"Presupuesto máx: {cfg['presupuesto_max']:.0f} €\n"
+                f"Margen mín: {cfg['margen_min']:.0f} €\n"
+                f"Blacklist ({len(cfg['blacklist'])}): {bl}"
+            )
+            enviar_ntfy(topic, res, titulo_push="Respuesta Radar", priority="default", tags="gear")
+
+        elif cmd.startswith("presupuesto "):
+            val = re.search(r"(\d+(?:[.,]\d+)?)", cmd)
+            if val:
+                cfg["presupuesto_max"] = float(val.group(1).replace(",", "."))
+                hubo_cambios = True
+                enviar_ntfy(topic, f"Presupuesto actualizado a {cfg['presupuesto_max']:.0f} €", titulo_push="Respuesta Radar", priority="default", tags="white_check_mark")
+
+        elif cmd.startswith("margen "):
+            val = re.search(r"(\d+(?:[.,]\d+)?)", cmd)
+            if val:
+                cfg["margen_min"] = float(val.group(1).replace(",", "."))
+                hubo_cambios = True
+                enviar_ntfy(topic, f"Margen mínimo actualizado a {cfg['margen_min']:.0f} €", titulo_push="Respuesta Radar", priority="default", tags="white_check_mark")
+
+        elif cmd.startswith("bloquear "):
+            palabra = msg_orig[9:].strip().lower()
+            if palabra and palabra not in [x.lower() for x in cfg["blacklist"]]:
+                cfg["blacklist"].append(palabra)
+                hubo_cambios = True
+                enviar_ntfy(topic, f"Bloqueada palabra: '{palabra}'", titulo_push="Respuesta Radar", priority="default", tags="no_entry")
+
+        elif cmd.startswith("desbloquear "):
+            palabra = msg_orig[12:].strip().lower()
+            antes = len(cfg["blacklist"])
+            cfg["blacklist"] = [x for x in cfg["blacklist"] if x.lower() != palabra]
+            if len(cfg["blacklist"]) < antes:
+                hubo_cambios = True
+                enviar_ntfy(topic, f"Desbloqueada palabra: '{palabra}'", titulo_push="Respuesta Radar", priority="default", tags="white_check_mark")
+
+        elif cmd.startswith("precio "):
+            m = re.match(r"precio\s+(.+?)\s+(128|256|512)\s+(\d+(?:[.,]\d+)?)", cmd)
+            if m:
+                mod_buscado, gb, nuevo_p = m.group(1).strip(), int(m.group(2)), float(m.group(3).replace(",", "."))
+                actualizado = False
+                for fila in cfg["precios"]:
+                    if limpiar(fila["modelo"]) == mod_buscado and fila["capacidad_gb"] == gb:
+                        fila["precio_venta"] = nuevo_p
+                        actualizado = True
+                        hubo_cambios = True
+                        enviar_ntfy(topic, f"Actualizado {fila['modelo']} {gb}GB -> venta {nuevo_p:.0f} €", titulo_push="Respuesta Radar", priority="default", tags="white_check_mark")
+                        break
+                if not actualizado:
+                    enviar_ntfy(topic, f"No encontré '{mod_buscado} {gb}GB' en la tabla.", titulo_push="Respuesta Radar", priority="default", tags="warning")
+
+        elif cmd == "limpiar":
+            db.execute("DELETE FROM vistos")
+            db.commit()
+            enviar_ntfy(topic, "Historial de anuncios vistos vaciado.", titulo_push="Respuesta Radar", priority="default", tags="wastebasket")
+
+    if hubo_cambios:
+        guardar_config(cfg)
+
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump({"last_ts": nuevo_ts}, f)
+
+    return hubo_cambios
 
 def obtener_busquedas(cfg, presupuesto_max, margen_min):
     precios = cfg.get("precios", [])
@@ -265,7 +400,6 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
     db.execute("CREATE TABLE IF NOT EXISTS vistos (id TEXT PRIMARY KEY)")
     db.commit()
 
-    # 1. Leer órdenes pendientes de ntfy y actualizar config.json si toca
     procesar_comandos_pendientes(cfg, db)
 
     presupuesto_max = cfg["presupuesto_max"] if presupuesto_input == "auto" else float(presupuesto_input)
@@ -277,7 +411,6 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         cfg["margen_min"] = margen_min
     guardar_config(cfg)
 
-    # Si solo quieres aplicar filtros / consultar comandos sin rastrear Wallapop:
     if modo == "configurar":
         db.close()
         resumen = f"Configuración aplicada (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€). Sin búsqueda."
