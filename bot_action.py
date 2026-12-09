@@ -285,7 +285,7 @@ def ejecutar_pasada(modo, presupuesto_max, margen_min, minutos_vigilancia):
         lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
         total_revisados = len(lista_ordenada)
         for ad in lista_ordenada:
-            if evaluar_item(ad, db, presupuesto_max, margen_min):
+            if evaluar_item(ad, cfg, db, presupuesto_max, margen_min):
                 total_chollos += 1
     else:
         fin = time.time() + max(1, minutos_vigilancia) * 60
@@ -304,7 +304,7 @@ def ejecutar_pasada(modo, presupuesto_max, margen_min, minutos_vigilancia):
             lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
             total_revisados += len(lista_ordenada)
             for ad in lista_ordenada:
-                if evaluar_item(ad, db, presupuesto_max, margen_min):
+                if evaluar_item(ad, cfg, db, presupuesto_max, margen_min):
                     total_chollos += 1
 
             if time.time() >= fin:
