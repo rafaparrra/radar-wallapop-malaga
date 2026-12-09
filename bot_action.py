@@ -259,11 +259,31 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
         return True
     return False
 
-def ejecutar_pasada(modo, presupuesto_max, margen_min, minutos_vigilancia):
+def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
     cfg = cargar_config()
     db = sqlite3.connect(DB_FILE)
     db.execute("CREATE TABLE IF NOT EXISTS vistos (id TEXT PRIMARY KEY)")
     db.commit()
+
+    # 1. Leer órdenes pendientes de ntfy y actualizar config.json si toca
+    procesar_comandos_pendientes(cfg, db)
+
+    presupuesto_max = cfg["presupuesto_max"] if presupuesto_input == "auto" else float(presupuesto_input)
+    margen_min = cfg["margen_min"] if margen_input == "auto" else float(margen_input)
+
+    if presupuesto_input != "auto":
+        cfg["presupuesto_max"] = presupuesto_max
+    if margen_input != "auto":
+        cfg["margen_min"] = margen_min
+    guardar_config(cfg)
+
+    # Si solo quieres aplicar filtros / consultar comandos sin rastrear Wallapop:
+    if modo == "configurar":
+        db.close()
+        resumen = f"Configuración aplicada (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€). Sin búsqueda."
+        print(resumen)
+        enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar GitHub finalizado", priority="default", tags="gear")
+        return
 
     busquedas = obtener_busquedas(cfg, presupuesto_max, margen_min)
     total_revisados = 0
@@ -312,15 +332,18 @@ def ejecutar_pasada(modo, presupuesto_max, margen_min, minutos_vigilancia):
             time.sleep(25)
 
     db.close()
-    resumen = f"Modo {modo}: {total_revisados} anuncios revisados | {total_chollos} chollos enviados."
+    resumen = (
+        f"Modo {modo} (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€): "
+        f"{total_revisados} revisados | {total_chollos} chollos enviados."
+    )
     print(resumen)
     enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar GitHub finalizado", priority="default", tags="white_check_mark")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--modo", default="barrer", choices=["barrer", "vigilar"])
-    parser.add_argument("--presupuesto", type=float, default=300.0)
-    parser.add_argument("--margen", type=float, default=30.0)
+    parser.add_argument("--modo", default="barrer", choices=["barrer", "vigilar", "configurar"])
+    parser.add_argument("--presupuesto", default="auto")
+    parser.add_argument("--margen", default="auto")
     parser.add_argument("--minutos", type=int, default=5)
     args = parser.parse_args()
     ejecutar_pasada(args.modo, args.presupuesto, args.margen, args.minutos)
