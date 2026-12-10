@@ -8,7 +8,6 @@ import sqlite3
 import time
 import unicodedata
 import requests
-from curl_cffi import requests as cffi_requests
 
 CONFIG_FILE = "config_mandos.json"
 DB_FILE = "historial_mandos.db"
@@ -60,21 +59,6 @@ CHULETA_COMANDOS = (
     "• desbloquear palabra -> Quitar de lista negra\n"
     "• limpiar -> Vaciar historial de mandos vistos"
 )
-
-_WALLAPOP_SESSION = None
-
-def obtener_sesion_wallapop():
-    global _WALLAPOP_SESSION
-    if _WALLAPOP_SESSION is None:
-        s = cffi_requests.Session(impersonate="chrome")
-        try:
-            r0 = s.get("https://es.wallapop.com/", timeout=20)
-            print(f"[SESIÓN] Portada Wallapop -> HTTP {r0.status_code}")
-            time.sleep(random.uniform(1.5, 2.5))
-        except Exception as e:
-            print(f"[!] Aviso cargando portada Wallapop: {e}")
-        _WALLAPOP_SESSION = s
-    return _WALLAPOP_SESSION
 
 def cargar_config():
     if not os.path.exists(CONFIG_FILE):
@@ -242,9 +226,9 @@ def procesar_comandos_pendientes(cfg, db):
     return hubo_cambios
 
 def buscar_wallapop(query, order_by="newest"):
-    time.sleep(random.uniform(1.8, 3.2))
-    s = obtener_sesion_wallapop()
+    time.sleep(random.uniform(1.5, 2.8))
     headers = {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "es-ES,es;q=0.9",
         "X-DeviceOS": "0",
@@ -259,7 +243,7 @@ def buscar_wallapop(query, order_by="newest"):
         "source": "search_box",
     }
 
-    r = s.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
+    r = requests.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
     print(f"[API] '{query}' ({order_by}) -> HTTP {r.status_code}")
     r.raise_for_status()
     data = r.json()
