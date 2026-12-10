@@ -8,6 +8,7 @@ import sqlite3
 import time
 import unicodedata
 import requests
+from curl_cffi import requests as cffi_requests
 
 CONFIG_FILE = "config_mandos.json"
 DB_FILE = "historial_mandos.db"
@@ -38,13 +39,11 @@ DEFAULT_CONFIG = {
         "gira solo", "camara se mueve", "personaje se mueve", "tironea"
     ],
     "blacklist": [
-        # Averías que NO quieres reparar de momento
         "gatillo", "gatillos", "r2", "l2", "r1", "l1", "muelle",
         "no carga", "puerto", "usb", "tipo c", "bateria", "no enciende",
         "placa", "quemado", "quemada", "mojado", "oxidado", "oxidada",
         "boton hundido", "botones no", "cruceta", "altavoz", "microfono",
         "pantalla rota", "despiece", "para piezas", "no funciona nada",
-        # Accesorios y otras consolas
         "funda", "carcasa", "silicona", "grip", "grips", "soporte",
         "base de carga", "estacion de carga", "cable", "caja vacia",
         "solo caja", "manual", "pegatina", "skin", "thumbstick",
@@ -61,6 +60,21 @@ CHULETA_COMANDOS = (
     "• desbloquear palabra -> Quitar de lista negra\n"
     "• limpiar -> Vaciar historial de mandos vistos"
 )
+
+_WALLAPOP_SESSION = None
+
+def obtener_sesion_wallapop():
+    global _WALLAPOP_SESSION
+    if _WALLAPOP_SESSION is None:
+        s = cffi_requests.Session(impersonate="chrome")
+        try:
+            r0 = s.get("https://es.wallapop.com/", timeout=20)
+            print(f"[SESIÓN] Portada Wallapop -> HTTP {r0.status_code}")
+            time.sleep(random.uniform(1.5, 2.5))
+        except Exception as e:
+            print(f"[!] Aviso cargando portada Wallapop: {e}")
+        _WALLAPOP_SESSION = s
+    return _WALLAPOP_SESSION
 
 def cargar_config():
     if not os.path.exists(CONFIG_FILE):
@@ -228,9 +242,9 @@ def procesar_comandos_pendientes(cfg, db):
     return hubo_cambios
 
 def buscar_wallapop(query, order_by="newest"):
-    time.sleep(random.uniform(1.5, 3.0))
+    time.sleep(random.uniform(1.8, 3.2))
+    s = obtener_sesion_wallapop()
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "es-ES,es;q=0.9",
         "X-DeviceOS": "0",
@@ -245,7 +259,7 @@ def buscar_wallapop(query, order_by="newest"):
         "source": "search_box",
     }
 
-    r = requests.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
+    r = s.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
     print(f"[API] '{query}' ({order_by}) -> HTTP {r.status_code}")
     r.raise_for_status()
     data = r.json()
