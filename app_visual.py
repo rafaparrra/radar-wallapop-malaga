@@ -385,6 +385,9 @@ class Handler(BaseHTTPRequestHandler):
             self.responder_json({"ok": True})
 
 if __name__ == "__main__":
-    print(f"Panel visual activo en http://127.0.0.1:{PORT}")
+    import threading, time, webbrowser
+    url = f"http://127.0.0.1:{PORT}"
+    print(f"Panel visual activo en {url}")
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     server = HTTPServer(("127.0.0.1", PORT), Handler)
     server.serve_forever()
