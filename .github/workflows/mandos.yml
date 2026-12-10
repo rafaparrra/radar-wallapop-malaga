@@ -44,7 +44,7 @@ jobs:
           python-version: "3.11"
 
       - name: Instalar dependencias
-        run: pip install requests
+        run: pip install requests curl_cffi
 
       - name: Ejecutar radar Mandos PS5
         run: |
