@@ -16,8 +16,10 @@ LAT_BASE = 36.6918
 LON_BASE = -4.4535
 
 BUSQUEDAS_PS5 = [
+    "dualsense drift",
+    "mando ps5 drift",
+    "mando ps5 roto",
     "dualsense",
-    "dualsense edge",
     "mando ps5",
     "mando play 5",
     "mando playstation 5",
@@ -26,8 +28,8 @@ BUSQUEDAS_PS5 = [
 DEFAULT_CONFIG = {
     "ntfy_topic": "chollos_mandos_malaga_rafaparrra",
     "ntfy_cmd_topic": "ordenes_mandos_rafaparrra",
-    "presupuesto_max": 30.0,
-    "margen_min": 15.0,
+    "presupuesto_max": 25.0,
+    "margen_min": 0.0,
     "solo_drift": True,
     "palabras_joystick": [
         "drift", "drifting", "drif", "joystick", "joysticks", "stick", "sticks",
@@ -47,24 +49,16 @@ DEFAULT_CONFIG = {
         "base de carga", "estacion de carga", "cable", "caja vacia",
         "solo caja", "manual", "pegatina", "skin", "thumbstick",
         "ps4", "dualshock", "xbox", "switch", "nintendo", "ps3"
-    ],
-    "precios": [
-        {"modelo": "DualSense Edge", "precio_venta": 115},
-        {"modelo": "DualSense Edicion", "precio_venta": 55},
-        {"modelo": "DualSense", "precio_venta": 45},
     ]
 }
 
 CHULETA_COMANDOS = (
     "COMANDOS MANDOS PS5 (DRIFT):\n"
-    "• estado -> Ver presupuesto, margen, modo drift y bloqueos\n"
-    "• presupuesto 35 -> Fijar máximo € (0 = sin límite)\n"
-    "• margen 15 -> Fijar beneficio mínimo €\n"
+    "• estado -> Ver tope en casa, modo drift y bloqueos\n"
+    "• presupuesto 25 -> Fijar máximo puesto en casa €\n"
     "• drift si / drift no -> Exigir o no fallo de joystick\n"
     "• bloquear palabra -> Añadir a lista negra\n"
     "• desbloquear palabra -> Quitar de lista negra\n"
-    "• precio dualsense 48 -> Actualizar precio reventa\n"
-    "• precio dualsense edge 120 -> Actualizar precio Edge\n"
     "• limpiar -> Vaciar historial de mandos vistos"
 )
 
@@ -182,8 +176,7 @@ def procesar_comandos_pendientes(cfg, db):
             bl = ", ".join(cfg.get("blacklist", []))
             modo_dr = "SÍ (solo drift/joysticks)" if cfg.get("solo_drift", True) else "NO (todos)"
             res = (
-                f"Presupuesto máx: {cfg['presupuesto_max']:.0f} €\n"
-                f"Margen mín: {cfg['margen_min']:.0f} €\n"
+                f"Tope puesto en casa: {cfg['presupuesto_max']:.0f} €\n"
                 f"Solo drift: {modo_dr}\n"
                 f"Blacklist ({len(cfg['blacklist'])}): {bl}"
             )
@@ -194,14 +187,7 @@ def procesar_comandos_pendientes(cfg, db):
             if val:
                 cfg["presupuesto_max"] = float(val.group(1).replace(",", "."))
                 hubo_cambios = True
-                enviar_ntfy(topic, f"Presupuesto mandos: {cfg['presupuesto_max']:.0f} €", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
-
-        elif cmd.startswith("margen "):
-            val = re.search(r"(\d+(?:[.,]\d+)?)", cmd)
-            if val:
-                cfg["margen_min"] = float(val.group(1).replace(",", "."))
-                hubo_cambios = True
-                enviar_ntfy(topic, f"Margen mínimo mandos: {cfg['margen_min']:.0f} €", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
+                enviar_ntfy(topic, f"Tope máximo en casa: {cfg['presupuesto_max']:.0f} €", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
 
         elif cmd in ("drift si", "drift on", "solo drift si"):
             cfg["solo_drift"] = True
@@ -228,21 +214,6 @@ def procesar_comandos_pendientes(cfg, db):
                 hubo_cambios = True
                 enviar_ntfy(topic, f"Desbloqueada palabra: '{palabra}'", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
 
-        elif cmd.startswith("precio "):
-            m = re.match(r"precio\s+(.+?)\s+(\d+(?:[.,]\d+)?)$", cmd)
-            if m:
-                mod_buscado, nuevo_p = m.group(1).strip(), float(m.group(2).replace(",", "."))
-                actualizado = False
-                for fila in cfg["precios"]:
-                    if limpiar(fila["modelo"]) == mod_buscado:
-                        fila["precio_venta"] = nuevo_p
-                        actualizado = True
-                        hubo_cambios = True
-                        enviar_ntfy(topic, f"Actualizado {fila['modelo']} -> venta {nuevo_p:.0f} €", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
-                        break
-                if not actualizado:
-                    enviar_ntfy(topic, f"No encontré '{mod_buscado}' (usa: dualsense, dualsense edicion o dualsense edge).", titulo_push="Respuesta Mandos", priority="default", tags="warning")
-
         elif cmd == "limpiar":
             db.execute("DELETE FROM vistos")
             db.commit()
@@ -256,11 +227,12 @@ def procesar_comandos_pendientes(cfg, db):
 
     return hubo_cambios
 
-def buscar_wallapop(query, order_by="newest", min_price=5, max_price=None):
+def buscar_wallapop(query, order_by="newest"):
     time.sleep(random.uniform(1.5, 3.0))
     headers = {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "es-ES,es;q=0.9",
         "X-DeviceOS": "0",
         "Origin": "https://es.wallapop.com",
         "Referer": "https://es.wallapop.com/",
@@ -272,12 +244,9 @@ def buscar_wallapop(query, order_by="newest", min_price=5, max_price=None):
         "order_by": order_by,
         "source": "search_box",
     }
-    if min_price is not None:
-        params["min_sale_price"] = min_price
-    if max_price is not None and max_price > 0:
-        params["max_sale_price"] = max_price
 
     r = requests.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
+    print(f"[API] '{query}' ({order_by}) -> HTTP {r.status_code}")
     r.raise_for_status()
     data = r.json()
     items = data.get("data", {}).get("section", {}).get("payload", {}).get("items", [])
@@ -286,6 +255,7 @@ def buscar_wallapop(query, order_by="newest", min_price=5, max_price=None):
             if isinstance(data.get(k), list):
                 items = data[k]
                 break
+    print(f"      Recibidos {len(items)} anuncios")
     return items
 
 def detectar_modelo_ps5(texto):
@@ -303,10 +273,10 @@ def detectar_modelo_ps5(texto):
         "last of us", "concord", "chroma", "edicion limitada"
     )
     if any(ed in texto for ed in ediciones):
-        return "DualSense Edicion"
+        return "DualSense Edición"
     return "DualSense"
 
-def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
+def evaluar_item(item, cfg, db, presupuesto_max):
     ad_id = str(item.get("id") or item.get("web_slug") or "")
     if not ad_id or db.execute("SELECT 1 FROM vistos WHERE id=?", (ad_id,)).fetchone():
         return False
@@ -325,10 +295,6 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
 
     fallos_drift = [w for w in cfg.get("palabras_joystick", []) if limpiar(w) in texto]
     if cfg.get("solo_drift", True) and not fallos_drift:
-        return False
-
-    fila = next((x for x in cfg.get("precios", []) if limpiar(x["modelo"]) == limpiar(modelo)), None)
-    if not fila:
         return False
 
     precio = item.get("price")
@@ -360,33 +326,27 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
     if presupuesto_max > 0 and coste_real > presupuesto_max:
         return False
 
-    beneficio = fila["precio_venta"] - coste_real
-    if beneficio < margen_min:
-        return False
-
     slug = item.get("web_slug") or ad_id
     url = f"https://es.wallapop.com/item/{slug}"
-    nota_envio = "Envío +5 € est." if envio else "En mano Málaga"
+    nota_envio = f"{precio:.0f} € + 5 € envío est." if envio else f"{precio:.0f} € en mano Málaga"
     ubicacion_txt = f"{ciudad} ({dist:.1f} km desde 29004)" if dist is not None else ciudad
     fallo_txt = ", ".join(fallos_drift[:3]) if fallos_drift else "Sin drift indicado"
 
     mensaje = (
-        f"{modelo} ({titulo.strip()})\n"
+        f"{modelo} — {titulo.strip()}\n"
         f"Fallo joystick: {fallo_txt}\n"
-        f"Coste total: {coste_real:.0f} € ({nota_envio})\n"
-        f"Reventa reparado: {fila['precio_venta']} €\n"
-        f"MARGEN BRUTO: +{beneficio:.0f} €\n"
+        f"Total en tu casa: {coste_real:.0f} € ({nota_envio})\n"
         f"Ubicación: {ubicacion_txt}\n"
         f"{url}"
     )
 
-    titulo_push = f"[{dist:.1f} km] {modelo} {coste_real:.0f}€ (+{beneficio:.0f}€)" if dist is not None else f"{modelo} {coste_real:.0f}€ (+{beneficio:.0f}€)"
+    titulo_push = f"[{dist:.1f} km] {modelo} {coste_real:.0f}€" if dist is not None else f"{modelo} {coste_real:.0f}€"
 
     if enviar_ntfy(cfg["ntfy_topic"], mensaje, titulo_push, url):
         db.execute("INSERT OR IGNORE INTO vistos(id) VALUES (?)", (ad_id,))
         db.commit()
         dist_txt = f"{dist:.1f} km" if dist is not None else "? km"
-        print(f"[{dist_txt}] MANDO: {modelo} -> {coste_real:.0f}€ | +{beneficio:.0f}€")
+        print(f"[{dist_txt}] MANDO: {modelo} -> {coste_real:.0f}€")
         return True
     return False
 
@@ -399,17 +359,13 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
     procesar_comandos_pendientes(cfg, db)
 
     presupuesto_max = cfg["presupuesto_max"] if presupuesto_input == "auto" else float(presupuesto_input)
-    margen_min = cfg["margen_min"] if margen_input == "auto" else float(margen_input)
-
     if presupuesto_input != "auto":
         cfg["presupuesto_max"] = presupuesto_max
-    if margen_input != "auto":
-        cfg["margen_min"] = margen_min
     guardar_config(cfg)
 
     if modo == "configurar":
         db.close()
-        resumen = f"Config mandos aplicada (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€). Sin búsqueda."
+        resumen = f"Config mandos aplicada (Tope en casa: {presupuesto_max:.0f}€). Sin búsqueda."
         print(resumen)
         enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Mandos GitHub finalizado", priority="default", tags="gear")
         return
@@ -421,19 +377,19 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         todos_ads = {}
         for q in BUSQUEDAS_PS5:
             try:
-                for order in ("closest", "price_low_to_high"):
-                    ads = buscar_wallapop(q, order_by=order, min_price=5, max_price=int(presupuesto_max) if presupuesto_max > 0 else None)
+                for order in ("newest", "price_low_to_high"):
+                    ads = buscar_wallapop(q, order_by=order)
                     for ad in ads:
                         ad_id = str(ad.get("id") or ad.get("web_slug") or "")
                         if ad_id:
                             todos_ads[ad_id] = ad
             except Exception as e:
-                print(f"[!] Error barriendo {q}: {e}")
+                print(f"[!] Error barriendo '{q}': {e}")
 
         lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
         total_revisados = len(lista_ordenada)
         for ad in lista_ordenada:
-            if evaluar_item(ad, cfg, db, presupuesto_max, margen_min):
+            if evaluar_item(ad, cfg, db, presupuesto_max):
                 total_chollos += 1
     else:
         fin = time.time() + max(1, minutos_vigilancia) * 60
@@ -441,18 +397,18 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
             todos_ads = {}
             for q in BUSQUEDAS_PS5:
                 try:
-                    ads = buscar_wallapop(q, order_by="newest", min_price=5, max_price=int(presupuesto_max) if presupuesto_max > 0 else None)
+                    ads = buscar_wallapop(q, order_by="newest")
                     for ad in ads:
                         ad_id = str(ad.get("id") or ad.get("web_slug") or "")
                         if ad_id:
                             todos_ads[ad_id] = ad
                 except Exception as e:
-                    print(f"[!] Error buscando {q}: {e}")
+                    print(f"[!] Error buscando '{q}': {e}")
 
             lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
             total_revisados += len(lista_ordenada)
             for ad in lista_ordenada:
-                if evaluar_item(ad, cfg, db, presupuesto_max, margen_min):
+                if evaluar_item(ad, cfg, db, presupuesto_max):
                     total_chollos += 1
 
             if time.time() >= fin:
@@ -461,7 +417,7 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
 
     db.close()
     resumen = (
-        f"Mandos PS5 {modo} (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€): "
+        f"Mandos PS5 {modo} (Tope en casa {presupuesto_max:.0f}€): "
         f"{total_revisados} revisados | {total_chollos} mandos enviados."
     )
     print(resumen)
