@@ -1,0 +1,62 @@
+name: Radar Mandos PS5 Manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "barrer (ya publicados), vigilar (nuevos) o configurar (solo leer ntfy)"
+        required: true
+        default: "barrer"
+        type: choice
+        options:
+          - barrer
+          - vigilar
+          - configurar
+      presupuesto:
+        description: "Presupuesto máximo (€) ('auto' = usar el de ntfy/config)"
+        required: true
+        default: "auto"
+        type: string
+      margen:
+        description: "Beneficio mínimo (€) ('auto' = usar el de ntfy/config)"
+        required: true
+        default: "auto"
+        type: string
+      minutos:
+        description: "Duración si eliges vigilar (en minutos)"
+        required: true
+        default: "5"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  ejecutar-mandos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        run: pip install requests
+
+      - name: Ejecutar radar Mandos PS5
+        run: |
+          python bot_mandos.py \
+            --modo "${{ inputs.modo }}" \
+            --presupuesto "${{ inputs.presupuesto }}" \
+            --margen "${{ inputs.margen }}" \
+            --minutos "${{ inputs.minutos }}"
+
+      - name: Guardar estado, config e historial mandos
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add historial_mandos.db config_mandos.json ntfy_mandos_state.json
+          git diff --staged --quiet || (git commit -m "Actualizar mandos config e historial" && git push)
