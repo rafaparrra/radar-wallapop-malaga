@@ -24,7 +24,7 @@ DEFAULT_CONFIG = {
         "roto", "rota", "pantalla rota", "cristal roto", "icloud", "bloqueado",
         "para piezas", "despiece", "no enciende", "con fallo", "tiene fallo",
         "funda ", "carcasa ", "caja vacia", "solo caja", "protector ",
-        "replica", "clon", "pieza desconocida",
+        "replica", "clon", "pieza desconocida", "sustitucion",
         "face id no", "true tone no", "tapa trasera rota", "chasis doblado"
     ],
     "precios": [
@@ -188,7 +188,7 @@ def procesar_comandos_pendientes(cfg, db):
             nuevo_ts = ts
 
         titulo = evento.get("title") or ""
-        if titulo in ("Radar GitHub finalizado", "Respuesta Radar", "Chuleta Radar"):
+        if titulo in ("Radar finalizado", "Respuesta Radar", "Chuleta Radar"):
             continue
 
         msg_orig = (evento.get("message") or "").strip()
@@ -278,10 +278,11 @@ def obtener_busquedas(cfg, presupuesto_max, margen_min):
     return sorted({m["modelo"].split()[0] + " " + m["modelo"].split()[1] for m in precios if len(m["modelo"].split()) >= 2}, reverse=True)
 
 def buscar_wallapop(query, order_by="newest", min_price=None, max_price=None):
-    time.sleep(random.uniform(1.5, 3.0))
+    time.sleep(random.uniform(1.5, 2.8))
     headers = {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
         "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "es-ES,es;q=0.9",
         "X-DeviceOS": "0",
         "Origin": "https://es.wallapop.com",
         "Referer": "https://es.wallapop.com/",
@@ -299,6 +300,7 @@ def buscar_wallapop(query, order_by="newest", min_price=None, max_price=None):
         params["max_sale_price"] = max_price
 
     r = requests.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
+    print(f"[API] '{query}' ({order_by}) -> HTTP {r.status_code}")
     r.raise_for_status()
     data = r.json()
     items = data.get("data", {}).get("section", {}).get("payload", {}).get("items", [])
@@ -307,6 +309,7 @@ def buscar_wallapop(query, order_by="newest", min_price=None, max_price=None):
             if isinstance(data.get(k), list):
                 items = data[k]
                 break
+    print(f"      Recibidos {len(items)} anuncios")
     return items
 
 def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
@@ -415,7 +418,7 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         db.close()
         resumen = f"Configuración aplicada (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€). Sin búsqueda."
         print(resumen)
-        enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar GitHub finalizado", priority="default", tags="gear")
+        enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar finalizado", priority="default", tags="gear")
         return
 
     busquedas = obtener_busquedas(cfg, presupuesto_max, margen_min)
@@ -426,7 +429,7 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         todos_ads = {}
         for q in busquedas:
             try:
-                for order in ("closest", "price_low_to_high"):
+                for order in ("newest", "price_low_to_high"):
                     ads = buscar_wallapop(q, order_by=order, min_price=90, max_price=int(presupuesto_max) if presupuesto_max > 0 else None)
                     for ad in ads:
                         ad_id = str(ad.get("id") or ad.get("web_slug") or "")
@@ -470,7 +473,7 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         f"{total_revisados} revisados | {total_chollos} chollos enviados."
     )
     print(resumen)
-    enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar GitHub finalizado", priority="default", tags="white_check_mark")
+    enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar finalizado", priority="default", tags="white_check_mark")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
