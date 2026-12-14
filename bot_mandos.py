@@ -9,69 +9,85 @@ import time
 import unicodedata
 import requests
 
-CONFIG_FILE = "config_mandos.json"
-DB_FILE = "historial_mandos.db"
-STATE_FILE = "ntfy_mandos_state.json"
 LAT_BASE = 36.6918
 LON_BASE = -4.4535
+RADIO_KM_LOCAL = 25.0
 
-BUSQUEDAS_PS5 = [
-    "dualsense drift",
-    "mando ps5 drift",
-    "mando ps5 roto",
-    "dualsense",
-    "mando ps5",
-    "mando play 5",
-    "mando playstation 5",
-]
+TOPIC_CHATS = "chollos_mandos_malaga_rafaparrra"
+TOPIC_ORDENES = "ordenes_mandos_rafaparrra"
 
-DEFAULT_CONFIG = {
-    "ntfy_topic": "chollos_mandos_malaga_rafaparrra",
-    "ntfy_cmd_topic": "ordenes_mandos_rafaparrra",
-    "presupuesto_max": 25.0,
-    "margen_min": 0.0,
-    "solo_drift": True,
-    "palabras_joystick": [
-        "drift", "drifting", "drif", "joystick", "joysticks", "stick", "sticks",
-        "analogico", "analogicos", "seta", "setas", "palanca", "palancas",
-        "se mueve solo", "se va solo", "se va hacia", "se mueve hacia",
-        "gira solo", "camara se mueve", "personaje se mueve", "tironea"
-    ],
-    "blacklist": [
-        "gatillo", "gatillos", "r2", "l2", "r1", "l1", "muelle",
-        "no carga", "puerto", "usb", "tipo c", "bateria", "no enciende",
-        "placa", "quemado", "quemada", "mojado", "oxidado", "oxidada",
-        "boton hundido", "botones no", "cruceta", "altavoz", "microfono",
-        "pantalla rota", "despiece", "para piezas", "no funciona nada",
-        "funda", "carcasa", "silicona", "grip", "grips", "soporte",
-        "base de carga", "estacion de carga", "cable", "caja vacia",
-        "solo caja", "manual", "pegatina", "skin", "thumbstick",
-        "ps4", "dualshock", "xbox", "switch", "nintendo", "ps3"
-    ]
+DB_FILE = "historial_mandos.db"
+CONFIG_FILE = "config_mandos.json"
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "es-ES,es;q=0.9",
+    "X-DeviceOS": "0",
+    "Origin": "https://es.wallapop.com",
+    "Referer": "https://es.wallapop.com/"
 }
 
-CHULETA_COMANDOS = (
-    "COMANDOS MANDOS PS5 (DRIFT):\n"
-    "• estado -> Ver tope en casa, modo drift y bloqueos\n"
-    "• presupuesto 25 -> Fijar máximo puesto en casa €\n"
-    "• drift si / drift no -> Exigir o no fallo de joystick\n"
-    "• bloquear palabra -> Añadir a lista negra\n"
-    "• desbloquear palabra -> Quitar de lista negra\n"
-    "• limpiar -> Vaciar historial de mandos vistos"
-)
+DEFAULT_CONFIG = {
+    "presupuesto_max": 30.0,
+    "solo_drift": True,
+    "blacklist": [
+        "no enciende", "no carga", "placa base", "placa rota", "mojado",
+        "agua", "pieza", "piezas", "carcasa", "botones", "botón",
+        "caja vacia", "caja vacía", "solo caja", "funda", "cable",
+        "soporte", "cargador", "base de carga", "ps4", "dualshock",
+        "xbox", "switch", "nintendo", "scuf", "edge", "sin drift",
+        "cero drift", "0 drift", "ni drift"
+    ],
+    "last_cmd_time": 0
+}
+
+TERMINOS_BUSQUEDA = [
+    "dualsense drift",
+    "mando ps5 drift",
+    "dualsense joystick",
+    "mando ps5 joystick",
+    "mando ps5 reparar",
+    "dualsense reparar",
+    "mando ps5 falla",
+    "dualsense"
+]
+
+PALABRAS_MANDO_PS5 = [
+    "dualsense", "dual sense", "mando ps5", "mando play 5",
+    "mando playstation 5", "control ps5", "controlador ps5"
+]
+
+PALABRAS_DRIFT = [
+    "drift", "drifting", "joystick", "joysticks", "stick", "sticks",
+    "analógico", "analogico", "analógicos", "analogicos", "seta", "setas",
+    "se mueve solo", "se va solo", "se va hacia", "se mueve hacia",
+    "personaje se mueve", "camara se mueve", "cámara se mueve",
+    "fallo en el", "falla el", "falla un", "tira hacia", "desviacion", "desviación"
+]
+
+FRASES_EXCLUIR_DRIFT = [
+    "sin drift", "cero drift", "0 drift", "ni drift", "no tiene drift",
+    "ningun drift", "ningún drift", "libre de drift"
+]
+
+def normalizar(texto):
+    if not texto:
+        return ""
+    texto = texto.lower()
+    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
 
 def cargar_config():
     if not os.path.exists(CONFIG_FILE):
-        cfg = json.loads(json.dumps(DEFAULT_CONFIG))
-        guardar_config(cfg)
-        return cfg
+        guardar_config(DEFAULT_CONFIG)
+        return json.loads(json.dumps(DEFAULT_CONFIG))
     try:
         with open(CONFIG_FILE, "r", encoding="utf-8") as f:
             cfg = json.load(f)
-            for k, v in DEFAULT_CONFIG.items():
-                if k not in cfg:
-                    cfg[k] = v
-            return cfg
+        for k, v in DEFAULT_CONFIG.items():
+            if k not in cfg:
+                cfg[k] = v
+        return cfg
     except Exception:
         return json.loads(json.dumps(DEFAULT_CONFIG))
 
@@ -79,353 +95,246 @@ def guardar_config(cfg):
     with open(CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2, ensure_ascii=False)
 
-def limpiar(texto):
-    t = unicodedata.normalize("NFD", str(texto).lower())
-    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+def init_db():
+    con = sqlite3.connect(DB_FILE)
+    con.execute("CREATE TABLE IF NOT EXISTS vistos (id TEXT PRIMARY KEY, titulo TEXT, precio REAL, fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
+    con.commit()
+    return con
 
-def distancia_parque(lat, lon):
-    r = 6371
-    p1, p2 = math.radians(LAT_BASE), math.radians(float(lat))
-    dp = math.radians(float(lat) - LAT_BASE)
-    dl = math.radians(float(lon) - LON_BASE)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
+def ya_visto(con, item_id):
+    cur = con.execute("SELECT 1 FROM vistos WHERE id = ?", (str(item_id),))
+    return cur.fetchone() is not None
 
-def obtener_distancia_item(item):
-    loc = item.get("location") or {}
-    lat, lon = loc.get("latitude"), loc.get("longitude")
-    if lat is not None and lon is not None:
-        try:
-            return distancia_parque(lat, lon)
-        except (TypeError, ValueError):
-            pass
-    ciudad = limpiar(loc.get("city") or "")
-    if ciudad in ("malaga", "malaga capital"):
-        return 5.0
-    return 99999.0
+def marcar_visto(con, item_id, titulo, precio):
+    con.execute("INSERT OR IGNORE INTO vistos (id, titulo, precio) VALUES (?, ?, ?)", (str(item_id), titulo, precio))
+    con.commit()
 
-def enviar_ntfy(topic, mensaje, titulo_push="Alerta Mando PS5", url_anuncio=None, priority="high", tags="video_game,wrench"):
-    try:
-        headers = {"Title": titulo_push, "Priority": priority, "Tags": tags}
-        if url_anuncio:
-            headers["Click"] = url_anuncio
-        r = requests.post(
-            f"https://ntfy.sh/{topic}",
-            data=mensaje.encode("utf-8"),
-            headers=headers,
-            timeout=10,
-        )
-        return r.status_code == 200
-    except Exception:
-        return False
+def distancia_km(lat, lon):
+    if lat is None or lon is None:
+        return 999.0
+    r = 6371.0
+    dlat = math.radians(lat - LAT_BASE)
+    dlon = math.radians(lon - LON_BASE)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(LAT_BASE)) * math.cos(math.radians(lat)) * math.sin(dlon / 2) ** 2
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
-def procesar_comandos_pendientes(cfg, db):
-    topic = cfg.get("ntfy_cmd_topic", "ordenes_mandos_rafaparrra")
-    ultimo_ts = 0
-    if os.path.exists(STATE_FILE):
-        try:
-            with open(STATE_FILE, "r", encoding="utf-8") as f:
-                ultimo_ts = int(json.load(f).get("last_ts", 0))
-        except Exception:
-            ultimo_ts = 0
-
-    try:
-        r = requests.get(f"https://ntfy.sh/{topic}/json?poll=1&since=24h", timeout=15)
-        r.raise_for_status()
-    except Exception as e:
-        print(f"[!] No se pudieron leer órdenes ntfy: {e}")
-        return False
-
-    nuevo_ts = ultimo_ts
-    hubo_cambios = False
-
-    for linea in r.text.splitlines():
-        if not linea.strip():
-            continue
-        try:
-            evento = json.loads(linea)
-        except Exception:
-            continue
-
-        if evento.get("event") != "message":
-            continue
-
-        ts = int(evento.get("time", 0))
-        if ts <= ultimo_ts:
-            continue
-        if ts > nuevo_ts:
-            nuevo_ts = ts
-
-        titulo = evento.get("title") or ""
-        if titulo in ("Mandos GitHub finalizado", "Respuesta Mandos", "Chuleta Mandos"):
-            continue
-
-        msg_orig = (evento.get("message") or "").strip()
-        cmd = limpiar(msg_orig)
-        if not cmd:
-            continue
-
-        print(f"[CMD Mandos] {msg_orig}")
-
-        if cmd in ("?", "ayuda", "help", "comandos"):
-            enviar_ntfy(topic, CHULETA_COMANDOS, titulo_push="Chuleta Mandos", priority="default", tags="information_source")
-
-        elif cmd == "estado":
-            bl = ", ".join(cfg.get("blacklist", []))
-            modo_dr = "SÍ (solo drift/joysticks)" if cfg.get("solo_drift", True) else "NO (todos)"
-            res = (
-                f"Tope puesto en casa: {cfg['presupuesto_max']:.0f} €\n"
-                f"Solo drift: {modo_dr}\n"
-                f"Blacklist ({len(cfg['blacklist'])}): {bl}"
-            )
-            enviar_ntfy(topic, res, titulo_push="Respuesta Mandos", priority="default", tags="gear")
-
-        elif cmd.startswith("presupuesto "):
-            val = re.search(r"(\d+(?:[.,]\d+)?)", cmd)
-            if val:
-                cfg["presupuesto_max"] = float(val.group(1).replace(",", "."))
-                hubo_cambios = True
-                enviar_ntfy(topic, f"Tope máximo en casa: {cfg['presupuesto_max']:.0f} €", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
-
-        elif cmd in ("drift si", "drift on", "solo drift si"):
-            cfg["solo_drift"] = True
-            hubo_cambios = True
-            enviar_ntfy(topic, "Filtro activado: solo mandos con fallo de joystick/drift.", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
-
-        elif cmd in ("drift no", "drift off", "solo drift no"):
-            cfg["solo_drift"] = False
-            hubo_cambios = True
-            enviar_ntfy(topic, "Filtro desactivado: avisará también mandos sin fallo indicado.", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
-
-        elif cmd.startswith("bloquear "):
-            palabra = msg_orig[9:].strip().lower()
-            if palabra and palabra not in [x.lower() for x in cfg["blacklist"]]:
-                cfg["blacklist"].append(palabra)
-                hubo_cambios = True
-                enviar_ntfy(topic, f"Bloqueada palabra: '{palabra}'", titulo_push="Respuesta Mandos", priority="default", tags="no_entry")
-
-        elif cmd.startswith("desbloquear "):
-            palabra = msg_orig[12:].strip().lower()
-            antes = len(cfg["blacklist"])
-            cfg["blacklist"] = [x for x in cfg["blacklist"] if x.lower() != palabra]
-            if len(cfg["blacklist"]) < antes:
-                hubo_cambios = True
-                enviar_ntfy(topic, f"Desbloqueada palabra: '{palabra}'", titulo_push="Respuesta Mandos", priority="default", tags="white_check_mark")
-
-        elif cmd == "limpiar":
-            db.execute("DELETE FROM vistos")
-            db.commit()
-            enviar_ntfy(topic, "Historial de mandos vistos vaciado.", titulo_push="Respuesta Mandos", priority="default", tags="wastebasket")
-
-    if hubo_cambios:
-        guardar_config(cfg)
-
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump({"last_ts": nuevo_ts}, f)
-
-    return hubo_cambios
-
-def buscar_wallapop(query, order_by="newest"):
-    time.sleep(random.uniform(1.5, 2.8))
-    headers = {
-        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "es-ES,es;q=0.9",
-        "X-DeviceOS": "0",
-        "Origin": "https://es.wallapop.com",
-        "Referer": "https://es.wallapop.com/",
-    }
-    params = {
-        "keywords": query,
-        "latitude": LAT_BASE,
-        "longitude": LON_BASE,
-        "order_by": order_by,
-        "source": "search_box",
-    }
-
-    r = requests.get("https://api.wallapop.com/api/v3/search", params=params, headers=headers, timeout=20)
-    print(f"[API] '{query}' ({order_by}) -> HTTP {r.status_code}")
-    r.raise_for_status()
-    data = r.json()
-    items = data.get("data", {}).get("section", {}).get("payload", {}).get("items", [])
-    if not items:
-        for k in ("search_objects", "items", "products", "results"):
-            if isinstance(data.get(k), list):
-                items = data[k]
-                break
-    print(f"      Recibidos {len(items)} anuncios")
-    return items
-
-def detectar_modelo_ps5(texto):
-    if "dualsense edge" in texto or ("edge" in texto and any(k in texto for k in ("ps5", "play 5", "playstation 5", "dualsense"))):
-        return "DualSense Edge"
-    es_mando = any(k in texto for k in (
-        "dualsense", "mando ps5", "mandos ps5", "mando play 5", "mandos play 5",
-        "mando playstation 5", "mandos playstation 5", "controlador ps5"
-    ))
-    if not es_mando:
-        return None
-    ediciones = (
-        "30 aniversario", "30th", "spiderman", "spider-man", "god of war",
-        "astro bot", "fortnite", "hogwarts", "lebron", "helldivers",
-        "last of us", "concord", "chroma", "edicion limitada"
-    )
-    if any(ed in texto for ed in ediciones):
-        return "DualSense Edición"
-    return "DualSense"
-
-def evaluar_item(item, cfg, db, presupuesto_max):
-    ad_id = str(item.get("id") or item.get("web_slug") or "")
-    if not ad_id or db.execute("SELECT 1 FROM vistos WHERE id=?", (ad_id,)).fetchone():
-        return False
-
-    titulo = item.get("title") or ""
-    desc = item.get("description") or ""
-    texto = limpiar(f"{titulo} {desc}")
-
-    blacklist = [limpiar(w) for w in cfg.get("blacklist", [])]
-    if any(p in texto for p in blacklist):
-        return False
-
-    modelo = detectar_modelo_ps5(texto)
-    if not modelo:
-        return False
-
-    fallos_drift = [w for w in cfg.get("palabras_joystick", []) if limpiar(w) in texto]
-    if cfg.get("solo_drift", True) and not fallos_drift:
-        return False
-
-    precio = item.get("price")
-    if isinstance(precio, dict):
-        precio = precio.get("amount")
-    try:
-        precio = float(str(precio).replace(",", "."))
-    except (TypeError, ValueError):
-        return False
-
-    if precio < 5:
-        return False
-
-    loc = item.get("location") or {}
-    ciudad = loc.get("city") or loc.get("region") or "Desconocida"
-    lat, lon = loc.get("latitude"), loc.get("longitude")
-    local = limpiar(ciudad) in ("malaga", "malaga capital")
-    dist = None
-    if lat is not None and lon is not None:
-        try:
-            dist = distancia_parque(lat, lon)
-            local = local or dist <= 25
-        except (TypeError, ValueError):
-            pass
-
-    envio = not local
-    coste_real = precio + (5 if envio else 0)
-
-    if presupuesto_max > 0 and coste_real > presupuesto_max:
-        return False
-
-    slug = item.get("web_slug") or ad_id
-    url = f"https://es.wallapop.com/item/{slug}"
-    nota_envio = f"{precio:.0f} € + 5 € envío est." if envio else f"{precio:.0f} € en mano Málaga"
-    ubicacion_txt = f"{ciudad} ({dist:.1f} km desde 29004)" if dist is not None else ciudad
-    fallo_txt = ", ".join(fallos_drift[:3]) if fallos_drift else "Sin drift indicado"
-
-    mensaje = (
-        f"{modelo} — {titulo.strip()}\n"
-        f"Fallo joystick: {fallo_txt}\n"
-        f"Total en tu casa: {coste_real:.0f} € ({nota_envio})\n"
-        f"Ubicación: {ubicacion_txt}\n"
-        f"{url}"
-    )
-
-    titulo_push = f"[{dist:.1f} km] {modelo} {coste_real:.0f}€" if dist is not None else f"{modelo} {coste_real:.0f}€"
-
-    if enviar_ntfy(cfg["ntfy_topic"], mensaje, titulo_push, url):
-        db.execute("INSERT OR IGNORE INTO vistos(id) VALUES (?)", (ad_id,))
-        db.commit()
-        dist_txt = f"{dist:.1f} km" if dist is not None else "? km"
-        print(f"[{dist_txt}] MANDO: {modelo} -> {coste_real:.0f}€")
-        return True
+def permite_envio(item):
+    ship = item.get("shipping")
+    if isinstance(ship, dict):
+        if "item_is_shippable" in ship:
+            return bool(ship["item_is_shippable"])
+        if "user_allows_shipping" in ship:
+            return bool(ship["user_allows_shipping"])
+    if "supports_shipping" in item:
+        return bool(item["supports_shipping"])
     return False
 
-def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
+def enviar_ntfy(topic, titulo, mensaje, url=None, prioridad="default", tags=None):
+    headers = {"Title": titulo.encode("utf-8"), "Priority": prioridad}
+    if url:
+        headers["Click"] = url
+    if tags:
+        headers["Tags"] = tags
+    try:
+        requests.post(f"https://ntfy.sh/{topic}", data=mensaje.encode("utf-8"), headers=headers, timeout=10)
+    except Exception as e:
+        print(f"[Error ntfy] {e}")
+
+def procesar_ordenes(cfg, con):
+    since = cfg.get("last_cmd_time", 0)
+    url = f"https://ntfy.sh/{TOPIC_ORDENES}/json?poll=1&since={since if since > 0 else '10m'}"
+    try:
+        r = requests.get(url, timeout=10)
+        if r.status_code != 200:
+            return
+        max_ts = since
+        for linea in r.text.strip().splitlines():
+            if not linea.strip():
+                continue
+            ev = json.loads(linea)
+            if ev.get("event") != "message":
+                continue
+            ts = ev.get("time", 0)
+            if ts <= since:
+                continue
+            if ts > max_ts:
+                max_ts = ts
+            msg = ev.get("message", "").strip()
+            if not msg or msg.startswith("Mandos PS5") or msg.startswith("Tope ") or msg.startswith("Estado "):
+                continue
+            ejecutar_comando(msg, cfg, con)
+        if max_ts > since:
+            cfg["last_cmd_time"] = max_ts
+            guardar_config(cfg)
+    except Exception as e:
+        print(f"[Ordenes] {e}")
+
+def ejecutar_comando(msg, cfg, con):
+    low = msg.lower().strip()
+    if low.startswith("presupuesto "):
+        try:
+            val = float(re.findall(r"[\d.]+", low)[0])
+            cfg["presupuesto_max"] = val
+            guardar_config(cfg)
+            enviar_ntfy(TOPIC_ORDENES, "Tope actualizado", f"Tope máximo mandos puesto en casa: {val}€")
+        except Exception:
+            pass
+    elif low in ("drift si", "drift sí"):
+        cfg["solo_drift"] = True
+        guardar_config(cfg)
+        enviar_ntfy(TOPIC_ORDENES, "Filtro actualizado", "Ahora exige mención de drift/joystick.")
+    elif low == "drift no":
+        cfg["solo_drift"] = False
+        guardar_config(cfg)
+        enviar_ntfy(TOPIC_ORDENES, "Filtro actualizado", "Ahora avisa de cualquier mando PS5 bajo el tope.")
+    elif low.startswith("bloquear "):
+        w = low.replace("bloquear ", "", 1).strip()
+        if w and w not in cfg["blacklist"]:
+            cfg["blacklist"].append(w)
+            guardar_config(cfg)
+            enviar_ntfy(TOPIC_ORDENES, "Palabra bloqueada", f"Añadida '{w}' a la lista negra de mandos.")
+    elif low.startswith("desbloquear "):
+        w = low.replace("desbloquear ", "", 1).strip()
+        if w in cfg["blacklist"]:
+            cfg["blacklist"].remove(w)
+            guardar_config(cfg)
+            enviar_ntfy(TOPIC_ORDENES, "Palabra desbloqueada", f"Quitada '{w}' de la lista negra de mandos.")
+    elif low == "limpiar":
+        con.execute("DELETE FROM vistos")
+        con.commit()
+        enviar_ntfy(TOPIC_ORDENES, "Historial limpio", "Base de datos de mandos vistos vaciada.")
+
+def buscar_wallapop(termino, max_precio=35, order_by="newest"):
+    url = "https://api.wallapop.com/api/v3/search"
+    params = {
+        "keywords": termino,
+        "latitude": LAT_BASE,
+        "longitude": LON_BASE,
+        "min_sale_price": 5,
+        "max_sale_price": int(max_precio),
+        "order_by": order_by,
+        "source": "search_box"
+    }
+    try:
+        r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+        print(f"[API] '{termino}' (<={int(max_precio)}€, {order_by}) -> HTTP {r.status_code}")
+        if r.status_code != 200:
+            return []
+        data = r.json()
+        items = data.get("data", {}).get("section", {}).get("payload", {}).get("items", [])
+        if not items:
+            items = data.get("search_objects", [])
+        print(f"      Recibidos {len(items)} anuncios")
+        return items
+    except Exception as e:
+        print(f"[Error API] {e}")
+        return []
+
+def analizar_anuncio(item, cfg):
+    titulo = item.get("title", "") or ""
+    desc = item.get("description", "") or ""
+    texto_norm = normalizar(f"{titulo} {desc}")
+
+    if any(normalizar(f) in texto_norm for f in FRASES_EXCLUIR_DRIFT):
+        return None
+
+    if not any(normalizar(p) in texto_norm for p in PALABRAS_MANDO_PS5):
+        return None
+
+    for bad in cfg.get("blacklist", []):
+        if normalizar(bad) in texto_norm:
+            return None
+
+    if cfg.get("solo_drift", True):
+        if not any(normalizar(d) in texto_norm for d in PALABRAS_DRIFT):
+            return None
+
+    price_obj = item.get("price", {})
+    precio = float(price_obj.get("amount", 0)) if isinstance(price_obj, dict) else float(price_obj or 0)
+    if precio < 5:
+        return None
+
+    loc = item.get("location", {})
+    dist = distancia_km(loc.get("latitude"), loc.get("longitude"))
+    es_local = dist <= RADIO_KM_LOCAL
+
+    # Si está lejos de Málaga y NO tiene envío activo, descartar
+    if not es_local and not permite_envio(item):
+        return None
+
+    coste_envio = 0.0 if es_local else 5.0
+    total_en_casa = precio + coste_envio
+
+    if total_en_casa > float(cfg.get("presupuesto_max", 30.0)):
+        return None
+
+    slug = item.get("web_slug", "")
+    enlace = f"https://es.wallapop.com/item/{slug}" if slug else "https://es.wallapop.com"
+    ciudad = loc.get("city", "España")
+
+    return {
+        "id": item.get("id"),
+        "titulo": titulo.strip(),
+        "precio": precio,
+        "total": total_en_casa,
+        "es_local": es_local,
+        "dist": round(dist, 1),
+        "ciudad": ciudad,
+        "enlace": enlace
+    }
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--modo", default="barrer")
+    parser.parse_args()
+
     cfg = cargar_config()
-    db = sqlite3.connect(DB_FILE)
-    db.execute("CREATE TABLE IF NOT EXISTS vistos (id TEXT PRIMARY KEY)")
-    db.commit()
+    con = init_db()
+    procesar_ordenes(cfg, con)
 
-    procesar_comandos_pendientes(cfg, db)
+    tope_api = float(cfg.get("presupuesto_max", 30.0))
+    revisados = 0
+    enviados = 0
+    vistos_sesion = set()
 
-    presupuesto_max = cfg["presupuesto_max"] if presupuesto_input == "auto" else float(presupuesto_input)
-    if presupuesto_input != "auto":
-        cfg["presupuesto_max"] = presupuesto_max
-    guardar_config(cfg)
+    for termino in TERMINOS_BUSQUEDA:
+        for orden in ("newest", "price_low_to_high"):
+            items = buscar_wallapop(termino, max_precio=tope_api, order_by=orden)
+            for it in items:
+                item_id = str(it.get("id", ""))
+                if not item_id or item_id in vistos_sesion:
+                    continue
+                vistos_sesion.add(item_id)
+                revisados += 1
 
-    if modo == "configurar":
-        db.close()
-        resumen = f"Config mandos aplicada (Tope en casa: {presupuesto_max:.0f}€). Sin búsqueda."
-        print(resumen)
-        enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Mandos GitHub finalizado", priority="default", tags="gear")
-        return
+                if ya_visto(con, item_id):
+                    continue
 
-    total_revisados = 0
-    total_chollos = 0
+                res = analizar_anuncio(it, cfg)
+                if res:
+                    marcar_visto(con, item_id, res["titulo"], res["precio"])
+                    ubic = f"Málaga ({res['dist']} km)" if res["es_local"] else f"{res['ciudad']} (+5€ envío)"
+                    cuerpo = (
+                        f"Precio: {res['precio']:.0f}€ -> En casa: {res['total']:.0f}€\n"
+                        f"Ubicación: {ubic}\n"
+                        f"{res['enlace']}"
+                    )
+                    enviar_ntfy(
+                        TOPIC_CHATS,
+                        f"Mando PS5 ({res['total']:.0f}€): {res['titulo'][:45]}",
+                        cuerpo,
+                        url=res["enlace"],
+                        prioridad="high",
+                        tags="video_game,wrench"
+                    )
+                    enviados += 1
+                    print(f"[{ubic}] MANDO: {res['titulo']} -> {res['precio']}€ (en casa {res['total']}€)")
+            time.sleep(random.uniform(1.4, 2.5))
 
-    if modo == "barrer":
-        todos_ads = {}
-        for q in BUSQUEDAS_PS5:
-            try:
-                for order in ("newest", "price_low_to_high"):
-                    ads = buscar_wallapop(q, order_by=order)
-                    for ad in ads:
-                        ad_id = str(ad.get("id") or ad.get("web_slug") or "")
-                        if ad_id:
-                            todos_ads[ad_id] = ad
-            except Exception as e:
-                print(f"[!] Error barriendo '{q}': {e}")
-
-        lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
-        total_revisados = len(lista_ordenada)
-        for ad in lista_ordenada:
-            if evaluar_item(ad, cfg, db, presupuesto_max):
-                total_chollos += 1
-    else:
-        fin = time.time() + max(1, minutos_vigilancia) * 60
-        while True:
-            todos_ads = {}
-            for q in BUSQUEDAS_PS5:
-                try:
-                    ads = buscar_wallapop(q, order_by="newest")
-                    for ad in ads:
-                        ad_id = str(ad.get("id") or ad.get("web_slug") or "")
-                        if ad_id:
-                            todos_ads[ad_id] = ad
-                except Exception as e:
-                    print(f"[!] Error buscando '{q}': {e}")
-
-            lista_ordenada = sorted(todos_ads.values(), key=obtener_distancia_item)
-            total_revisados += len(lista_ordenada)
-            for ad in lista_ordenada:
-                if evaluar_item(ad, cfg, db, presupuesto_max):
-                    total_chollos += 1
-
-            if time.time() >= fin:
-                break
-            time.sleep(25)
-
-    db.close()
-    resumen = (
-        f"Mandos PS5 {modo} (Tope en casa {presupuesto_max:.0f}€): "
-        f"{total_revisados} revisados | {total_chollos} mandos enviados."
-    )
+    resumen = f"Mandos PS5 barrer (Tope en casa {cfg['presupuesto_max']:.0f}€): {revisados} revisados | {enviados} mandos enviados."
     print(resumen)
-    enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Mandos GitHub finalizado", priority="default", tags="white_check_mark")
+    enviar_ntfy(TOPIC_ORDENES, "Resumen Mandos PS5", resumen, prioridad="low")
+    con.close()
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--modo", default="barrer", choices=["barrer", "vigilar", "configurar"])
-    parser.add_argument("--presupuesto", default="auto")
-    parser.add_argument("--margen", default="auto")
-    parser.add_argument("--minutos", type=int, default=5)
-    args = parser.parse_args()
-    ejecutar_pasada(args.modo, args.presupuesto, args.margen, args.minutos)
+    main()
