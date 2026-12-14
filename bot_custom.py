@@ -95,12 +95,7 @@ def distancia_km(lat, lon):
 def permite_envio(item):
     ship = item.get("shipping")
     if isinstance(ship, dict):
-        if "item_is_shippable" in ship:
-            return bool(ship["item_is_shippable"])
-        if "user_allows_shipping" in ship:
-            return bool(ship["user_allows_shipping"])
-    if "supports_shipping" in item:
-        return bool(item["supports_shipping"])
+        return bool(ship.get("user_allows_shipping")) and bool(ship.get("item_is_shippable", True))
     return False
 
 def enviar_ntfy(topic, titulo, mensaje, url=None, prioridad="default", tags=None):
