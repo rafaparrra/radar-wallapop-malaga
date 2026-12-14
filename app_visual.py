@@ -3,6 +3,7 @@ import os
 import sqlite3
 import subprocess
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -21,8 +22,6 @@ HTML_APP = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Radar Wallapop Málaga</title>
 <style>
   :root {
@@ -36,41 +35,46 @@ HTML_APP = """<!DOCTYPE html>
     --danger: #f85149;
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); padding: 16px 16px 90px; }
-  h1 { font-size: 20px; margin: 4px 0 14px; display: flex; align-items: center; justify-content: space-between; }
-  .badge { font-size: 12px; padding: 4px 10px; border-radius: 20px; background: #1f2937; color: var(--accent); border: 1px solid var(--border); }
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; background: var(--card); padding: 5px; border-radius: 12px; border: 1px solid var(--border); }
-  .tab { flex: 1; text-align: center; padding: 9px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 90px; }
+  h1 { font-size: 19px; margin: 4px 0 12px; display: flex; align-items: center; justify-content: space-between; }
+  .badge { font-size: 11px; padding: 4px 9px; border-radius: 20px; background: #1f2937; color: var(--accent); border: 1px solid var(--border); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; background: var(--card); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
+  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
   .tab.active { background: var(--accent); color: #052e29; }
   .section { display: none; }
   .section.active { display: block; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 12px; }
   .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--text); }
-  .grid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .btn { width: 100%; border: none; border-radius: 11px; padding: 13px 14px; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.15s; }
+  .grid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { width: 100%; border: none; border-radius: 10px; padding: 12px 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .btn-primary { background: var(--accent); color: #042925; }
-  .btn-primary:active { background: var(--accent-dark); transform: scale(0.98); }
+  .btn-primary:active { background: var(--accent-dark); }
   .btn-sec { background: #21262d; color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: #3b1719; color: #ff7b72; border: 1px solid #6e272a; padding: 6px 10px; font-size: 12px; width: auto; }
   .btn-full { grid-column: span 2; }
   .btn:disabled { opacity: 0.5; }
-  .status-box { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #0b131e; border: 1px solid #1f3a52; font-size: 13px; color: #79c0ff; }
-  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
-  .row label { flex: 1; font-size: 14px; color: var(--muted); }
+  .status-box { margin-top: 10px; padding: 10px; border-radius: 10px; background: #0b131e; border: 1px solid #1f3a52; font-size: 12px; color: #79c0ff; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 9px; }
+  .row label { flex: 1; font-size: 13px; color: var(--muted); }
   input[type="number"], input[type="text"] {
     background: #0d1117; border: 1px solid var(--border); color: var(--text);
-    padding: 9px 11px; border-radius: 9px; font-size: 14px; width: 110px;
+    padding: 9px 10px; border-radius: 9px; font-size: 14px; width: 100px;
   }
   input[type="text"] { width: 100%; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .tag { background: #21262d; border: 1px solid var(--border); padding: 5px 9px; border-radius: 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
   .tag span { color: var(--danger); font-weight: bold; cursor: pointer; }
-  .log-box { font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #090c10; padding: 10px; border-radius: 9px; border: 1px solid var(--border); max-height: 220px; overflow-y: auto; white-space: pre-wrap; color: #a5d6ff; }
-  .switch { position: relative; display: inline-block; width: 46px; height: 26px; }
+  .log-box { font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #090c10; padding: 10px; border-radius: 9px; border: 1px solid var(--border); max-height: 210px; overflow-y: auto; white-space: pre-wrap; color: #a5d6ff; }
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
   .switch input { opacity: 0; width: 0; height: 0; }
-  .slider { position: absolute; cursor: pointer; inset: 0; background-color: #30363d; border-radius: 26px; transition: .2s; }
-  .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: .2s; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background-color: #30363d; border-radius: 24px; transition: .2s; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: .2s; }
   input:checked + .slider { background-color: var(--accent); }
   input:checked + .slider:before { transform: translateX(20px); }
+  .regla-item { background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .regla-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .regla-title { font-weight: 700; font-size: 14px; color: var(--accent); }
+  .regla-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -84,6 +88,7 @@ HTML_APP = """<!DOCTYPE html>
   <div class="tab active" onclick="verTab('radar', this)">Escanear</div>
   <div class="tab" onclick="verTab('mandos', this)">Mandos PS5</div>
   <div class="tab" onclick="verTab('iphones', this)">iPhones</div>
+  <div class="tab" onclick="verTab('custom', this)">Otros</div>
 </div>
 
 <!-- TAB 1: RADAR -->
@@ -91,24 +96,26 @@ HTML_APP = """<!DOCTYPE html>
   <div class="card">
     <h2>Lanzar búsqueda en vivo</h2>
     <div class="grid-btns">
-      <button class="btn btn-primary btn-full" id="btn-ambos" onclick="lanzar('ambos')">Escanear Todo (iPhones + Mandos)</button>
+      <button class="btn btn-primary btn-full" id="btn-todos" onclick="lanzar('todos')">Escanear TODO (iPhones + Mandos + Otros)</button>
       <button class="btn btn-sec" id="btn-iphones" onclick="lanzar('iphones')">Solo iPhones</button>
       <button class="btn btn-sec" id="btn-mandos" onclick="lanzar('mandos')">Solo Mandos PS5</button>
+      <button class="btn btn-sec btn-full" id="btn-custom" onclick="lanzar('custom')">Solo Otros Chollos</button>
     </div>
     <div class="status-box" id="estado-txt">Cargando estado...</div>
   </div>
 
   <div class="card">
-    <h2>Registro de la última pasada</h2>
+    <h2>Registro en vivo</h2>
     <div class="log-box" id="log-txt">Sin ejecuciones recientes.</div>
   </div>
 
   <div class="card">
-    <h2>Mantenimiento y sincronización</h2>
+    <h2>Mantenimiento y GitHub</h2>
     <div class="grid-btns">
-      <button class="btn btn-sec" onclick="limpiarVistos('iphones')">Limpiar vistos iPhones</button>
-      <button class="btn btn-sec" onclick="limpiarVistos('mandos')">Limpiar vistos Mandos</button>
-      <button class="btn btn-sec btn-full" onclick="actualizarRepo()">Actualizar bots desde GitHub</button>
+      <button class="btn btn-sec" onclick="limpiarVistos('iphones')">Limpiar iPhones</button>
+      <button class="btn btn-sec" onclick="limpiarVistos('mandos')">Limpiar Mandos</button>
+      <button class="btn btn-sec btn-full" onclick="limpiarVistos('custom')">Limpiar Otros Chollos</button>
+      <button class="btn btn-primary btn-full" onclick="actualizarRepo()">Actualizar bots desde GitHub</button>
     </div>
   </div>
 </div>
@@ -166,9 +173,31 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 </div>
 
+<!-- TAB 4: OTROS CHOLLOS -->
+<div id="tab-custom" class="section">
+  <div class="card">
+    <h2>Añadir nuevo producto a cazar</h2>
+    <div class="row"><input type="text" id="c-nombre" placeholder="Nombre (ej: Apple Watch S9)"></div>
+    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda Wallapop (ej: apple watch series 9)"></div>
+    <div class="row">
+      <label>Tope puesto en casa (€)</label>
+      <input type="number" id="c-tope" value="150" step="5">
+    </div>
+    <div class="row"><input type="text" id="c-req" placeholder="Palabras obligatorias (separadas por coma)"></div>
+    <div class="row"><input type="text" id="c-bad" placeholder="Excluir palabras (separadas por coma)"></div>
+    <button class="btn btn-primary" onclick="addReglaCustom()">Añadir producto al radar</button>
+  </div>
+
+  <div class="card">
+    <h2>Productos activos en vigilancia</h2>
+    <div id="c-lista"></div>
+  </div>
+</div>
+
 <script>
 let cfgIphones = {};
 let cfgMandos = {};
+let cfgCustom = { blacklist_global: [], busquedas: [] };
 
 function verTab(id, el) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -182,6 +211,7 @@ async function cargarDatos() {
   const d = await r.json();
   cfgIphones = d.iphones;
   cfgMandos = d.mandos;
+  cfgCustom = d.custom;
 
   document.getElementById('m-presupuesto').value = cfgMandos.presupuesto_max || 30;
   document.getElementById('m-drift').checked = cfgMandos.solo_drift !== false;
@@ -191,6 +221,7 @@ async function cargarDatos() {
   document.getElementById('i-margen').value = cfgIphones.margen_min || 30;
   renderTags('i-tags', cfgIphones.blacklist || [], 'iphones');
 
+  renderCustom();
   actualizarEstado(d.estado);
 }
 
@@ -203,6 +234,58 @@ function renderTags(containerId, lista, tipo) {
     div.innerHTML = `${w} <span onclick="delTag('${tipo}', '${w.replace(/'/g, "\\'")}')">×</span>`;
     cont.appendChild(div);
   });
+}
+
+function renderCustom() {
+  const cont = document.getElementById('c-lista');
+  cont.innerHTML = '';
+  const lista = cfgCustom.busquedas || [];
+  if (!lista.length) {
+    cont.innerHTML = '<div class="regla-meta">No hay búsquedas personalizadas aún.</div>';
+    return;
+  }
+  lista.forEach((b, idx) => {
+    const div = document.createElement('div');
+    div.className = 'regla-item';
+    div.innerHTML = `
+      <div class="regla-top">
+        <span class="regla-title">${b.nombre} (≤ ${b.presupuesto_max}€)</span>
+        <button class="btn btn-danger" onclick="delReglaCustom(${idx})">Borrar</button>
+      </div>
+      <div class="regla-meta">
+        Busca: <b>${b.query}</b><br>
+        Obligatorias: ${(b.obligatorias || []).join(', ') || 'ninguna'}<br>
+        Excluye: ${(b.blacklist || []).join(', ') || 'ninguna'}
+      </div>
+    `;
+    cont.appendChild(div);
+  });
+}
+
+async function addReglaCustom() {
+  const nombre = document.getElementById('c-nombre').value.trim();
+  const query = document.getElementById('c-query').value.trim();
+  const tope = parseFloat(document.getElementById('c-tope').value) || 100;
+  const req = document.getElementById('c-req').value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const bad = document.getElementById('c-bad').value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  if (!nombre || !query) { alert('Pon al menos nombre y búsqueda'); return; }
+
+  cfgCustom.busquedas.push({
+    id: 'r_' + Date.now(),
+    nombre, query, presupuesto_max: tope, obligatorias: req, blacklist: bad, activa: true
+  });
+  await guardarCfg('custom', cfgCustom);
+  document.getElementById('c-nombre').value = '';
+  document.getElementById('c-query').value = '';
+  document.getElementById('c-req').value = '';
+  document.getElementById('c-bad').value = '';
+  cargarDatos();
+}
+
+async function delReglaCustom(idx) {
+  cfgCustom.busquedas.splice(idx, 1);
+  await guardarCfg('custom', cfgCustom);
+  cargarDatos();
 }
 
 async function addTag(tipo) {
@@ -257,13 +340,13 @@ async function limpiarVistos(tipo) {
 
 async function actualizarRepo() {
   await fetch('/api/actualizar');
-  alert('Bots actualizados desde GitHub');
+  alert('Todos los bots actualizados desde GitHub');
 }
 
 function actualizarEstado(est) {
   document.getElementById('estado-txt').innerText = est.mensaje;
   document.getElementById('log-txt').innerText = est.ultimo_log || 'Sin ejecuciones recientes.';
-  ['btn-ambos', 'btn-iphones', 'btn-mandos'].forEach(id => {
+  ['btn-todos', 'btn-iphones', 'btn-mandos', 'btn-custom'].forEach(id => {
     document.getElementById(id).disabled = est.corriendo;
   });
 }
@@ -300,10 +383,12 @@ def ejecutar_scripts(objetivo):
     ESTADO_EJECUCION["mensaje"] = f"Escaneando ({objetivo}) con tus datos móviles..."
     ESTADO_EJECUCION["ultimo_log"] = ""
     comandos = []
-    if objetivo in ("iphones", "ambos"):
+    if objetivo in ("iphones", "todos"):
         comandos.append(["python3", "bot_action.py", "--modo", "barrer"])
-    if objetivo in ("mandos", "ambos"):
+    if objetivo in ("mandos", "todos"):
         comandos.append(["python3", "bot_mandos.py", "--modo", "barrer"])
+    if objetivo in ("custom", "todos"):
+        comandos.append(["python3", "bot_custom.py", "--modo", "barrer"])
 
     salida_total = []
     for cmd in comandos:
@@ -345,18 +430,20 @@ class Handler(BaseHTTPRequestHandler):
             self.responder_json({
                 "iphones": leer_json("config.json", {"presupuesto_max": 300, "margen_min": 30, "blacklist": []}),
                 "mandos": leer_json("config_mandos.json", {"presupuesto_max": 30, "solo_drift": True, "blacklist": []}),
+                "custom": leer_json("config_custom.json", {"blacklist_global": [], "busquedas": []}),
                 "estado": ESTADO_EJECUCION
             })
         elif parsed.path == "/api/estado":
             self.responder_json(ESTADO_EJECUCION)
         elif parsed.path == "/api/lanzar":
             if not ESTADO_EJECUCION["corriendo"]:
-                obj = qs.get("objetivo", ["ambos"])[0]
+                obj = qs.get("objetivo", ["todos"])[0]
                 threading.Thread(target=ejecutar_scripts, args=(obj,), daemon=True).start()
             self.responder_json({"ok": True})
         elif parsed.path == "/api/limpiar":
             tipo = qs.get("tipo", [""])[0]
-            db_name = "historial_mandos.db" if tipo == "mandos" else "historial.db"
+            mapa_db = {"mandos": "historial_mandos.db", "custom": "historial_custom.db"}
+            db_name = mapa_db.get(tipo, "historial.db")
             if os.path.exists(db_name):
                 con = sqlite3.connect(db_name)
                 con.execute("DELETE FROM vistos")
@@ -364,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                 con.close()
             self.responder_json({"ok": True})
         elif parsed.path == "/api/actualizar":
-            for f in ["bot_action.py", "bot_mandos.py", "app_visual.py"]:
+            for f in ["bot_action.py", "bot_mandos.py", "bot_custom.py", "app_visual.py"]:
                 url_raw = f"https://raw.githubusercontent.com/rafaparrra/radar-wallapop-malaga/main/{f}"
                 subprocess.run(["curl", "-sL", url_raw, "-o", f], check=False)
             ESTADO_EJECUCION["mensaje"] = "Código actualizado desde GitHub."
@@ -380,12 +467,12 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", 0))
             data = json.loads(self.rfile.read(length).decode("utf-8"))
             tipo = qs.get("tipo", [""])[0]
-            archivo = "config_mandos.json" if tipo == "mandos" else "config.json"
+            mapa_cfg = {"mandos": "config_mandos.json", "custom": "config_custom.json"}
+            archivo = mapa_cfg.get(tipo, "config.json")
             escribir_json(archivo, data)
             self.responder_json({"ok": True})
 
 if __name__ == "__main__":
-    import threading, subprocess
     url = f"http://127.0.0.1:{PORT}"
     print(f"Panel visual activo en {url}")
     threading.Timer(0.8, lambda: subprocess.run(["internalbrowser", url])).start()
