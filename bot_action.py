@@ -135,6 +135,17 @@ def obtener_distancia_item(item):
         return 5.0
     return 99999.0
 
+def permite_envio(item):
+    ship = item.get("shipping")
+    if isinstance(ship, dict):
+        if "item_is_shippable" in ship:
+            return bool(ship["item_is_shippable"])
+        if "user_allows_shipping" in ship:
+            return bool(ship["user_allows_shipping"])
+    if "supports_shipping" in item:
+        return bool(item["supports_shipping"])
+    return False
+
 def enviar_ntfy(topic, mensaje, titulo_push="Alerta Wallapop", url_anuncio=None, priority="high", tags="iphone,moneybag"):
     try:
         headers = {"Title": titulo_push, "Priority": priority, "Tags": tags}
@@ -325,6 +336,10 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
     if any(p in texto for p in blacklist):
         return False
 
+    dist = obtener_distancia_item(item)
+    if dist is not None and dist > 25 and not permite_envio(item):
+        return False
+        
     precios = cfg.get("precios", [])
     nombres_modelos = sorted({x["modelo"] for x in precios}, key=len, reverse=True)
     modelo = next((m for m in nombres_modelos if limpiar(m) in texto), None)
