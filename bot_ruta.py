@@ -67,16 +67,22 @@ def enviar_ntfy(titulo, mensaje, url_anuncio):
     except Exception:
         pass
 
-def escanear_ruta(zona, radio_km=12.0, max_precio=0, keywords_str="", notificar=True):
+def escanear_ruta(zona, radio_km=12.0, max_precio=0, keywords_str="", modo="todo", notificar=True):
     lat_base, lon_base, nombre_completo = geocodificar_zona(zona)
     con = init_db()
 
-    if keywords_str.strip():
+    if modo == "iphones":
+        keywords = ["iphone 12", "iphone 13", "iphone 14", "iphone 15", "iphone 16", "iphone 17", "iphone pro"]
+    elif keywords_str.strip():
         keywords = [k.strip() for k in keywords_str.split(",") if k.strip()]
     else:
         keywords = ["iphone 14", "iphone 15", "iphone 16", "mando ps5", "dualsense", "airpods", "nintendo switch", "apple watch"]
 
-    blacklist = ["funda", "cristal", "protector", "caja vacia", "caja vacía", "solo caja", "carcasa", "cable", "cargador", "no hago envios", "no hago envíos"]
+    blacklist = [
+        "funda", "cristal", "protector", "caja vacia", "caja vacía", "solo caja",
+        "carcasa", "cable", "cargador", "no hago envios", "no hago envíos",
+        "placa base", "icloud", "bloqueado", "piezas"
+    ]
 
     encontrados = []
     vistos_sesion = set()
@@ -98,6 +104,9 @@ def escanear_ruta(zona, radio_km=12.0, max_precio=0, keywords_str="", notificar=
             desc = it.get("description") or ""
             texto = f"{titulo} {desc}".lower()
 
+            if modo == "iphones" and "iphone" not in texto:
+                continue
+
             if any(b in texto for b in blacklist):
                 continue
 
@@ -105,7 +114,7 @@ def escanear_ruta(zona, radio_km=12.0, max_precio=0, keywords_str="", notificar=
             precio = float(precio_obj.get("amount", 0)) if isinstance(precio_obj, dict) else float(precio_obj or 0)
             if max_precio > 0 and precio > max_precio:
                 continue
-            if precio <= 5:  # descarta anuncios gancho de 0€ o 1€
+            if precio <= 25 if modo == "iphones" else precio <= 5:
                 continue
 
             loc = it.get("location") or {}
@@ -156,6 +165,7 @@ if __name__ == "__main__":
     z = sys.argv[1] if len(sys.argv) > 1 else "Marbella"
     r = float(sys.argv[2]) if len(sys.argv) > 2 else 12.0
     p = float(sys.argv[3]) if len(sys.argv) > 3 else 0
-    k = sys.argv[4] if len(sys.argv) > 4 else ""
-    res = escanear_ruta(z, r, p, k, notificar=True)
+    m = sys.argv[4] if len(sys.argv) > 4 else "todo"
+    k = sys.argv[5] if len(sys.argv) > 5 else ""
+    res = escanear_ruta(z, r, p, k, modo=m, notificar=True)
     print(json.dumps(res, ensure_ascii=False, indent=2))
