@@ -38,15 +38,15 @@ HTML_APP = """<!DOCTYPE html>
   body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 90px; }
   h1 { font-size: 19px; margin: 4px 0 12px; display: flex; align-items: center; justify-content: space-between; }
   .badge { font-size: 11px; padding: 4px 9px; border-radius: 20px; background: #1f2937; color: var(--accent); border: 1px solid var(--border); }
-  .tabs { display: flex; gap: 6px; margin-bottom: 14px; background: var(--card); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
-  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 14px; background: var(--card); padding: 4px; border-radius: 12px; border: 1px solid var(--border); overflow-x: auto; }
+  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .tab.active { background: var(--accent); color: #052e29; }
   .section { display: none; }
   .section.active { display: block; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 12px; }
   .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--text); }
   .grid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .btn { width: 100%; border: none; border-radius: 10px; padding: 12px 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn { width: 100%; border: none; border-radius: 10px; padding: 12px 10px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
   .btn-primary { background: var(--accent); color: #042925; }
   .btn-primary:active { background: var(--accent-dark); }
   .btn-sec { background: #21262d; color: var(--text); border: 1px solid var(--border); }
@@ -72,9 +72,10 @@ HTML_APP = """<!DOCTYPE html>
   input:checked + .slider { background-color: var(--accent); }
   input:checked + .slider:before { transform: translateX(20px); }
   .regla-item { background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
-  .regla-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .regla-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }
   .regla-title { font-weight: 700; font-size: 14px; color: var(--accent); }
   .regla-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .badge-nuevo { background: #13c1ac22; color: var(--accent); border: 1px solid var(--accent); font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -86,6 +87,7 @@ HTML_APP = """<!DOCTYPE html>
 
 <div class="tabs">
   <div class="tab active" onclick="verTab('radar', this)">Escanear</div>
+  <div class="tab" onclick="verTab('ruta', this)">De Ruta</div>
   <div class="tab" onclick="verTab('mandos', this)">Mandos PS5</div>
   <div class="tab" onclick="verTab('iphones', this)">iPhones</div>
   <div class="tab" onclick="verTab('custom', this)">Otros</div>
@@ -94,7 +96,7 @@ HTML_APP = """<!DOCTYPE html>
 <!-- TAB 1: RADAR -->
 <div id="tab-radar" class="section active">
   <div class="card">
-    <h2>Lanzar búsqueda en vivo</h2>
+    <h2>Lanzar búsqueda en vivo (Base Málaga)</h2>
     <div class="grid-btns">
       <button class="btn btn-primary btn-full" id="btn-todos" onclick="lanzar('todos')">Escanear TODO (iPhones + Mandos + Otros)</button>
       <button class="btn btn-sec" id="btn-iphones" onclick="lanzar('iphones')">Solo iPhones</button>
@@ -114,13 +116,42 @@ HTML_APP = """<!DOCTYPE html>
     <div class="grid-btns">
       <button class="btn btn-sec" onclick="limpiarVistos('iphones')">Limpiar iPhones</button>
       <button class="btn btn-sec" onclick="limpiarVistos('mandos')">Limpiar Mandos</button>
-      <button class="btn btn-sec btn-full" onclick="limpiarVistos('custom')">Limpiar Otros Chollos</button>
+      <button class="btn btn-sec" onclick="limpiarVistos('custom')">Limpiar Otros</button>
+      <button class="btn btn-sec" onclick="limpiarVistos('ruta')">Limpiar Ruta</button>
       <button class="btn btn-primary btn-full" onclick="actualizarRepo()">Actualizar bots desde GitHub</button>
     </div>
   </div>
 </div>
 
-<!-- TAB 2: MANDOS PS5 -->
+<!-- TAB 2: DE RUTA / MODO VIAJE -->
+<div id="tab-ruta" class="section">
+  <div class="card">
+    <h2>Escáner rápido por zona (Trato en mano)</h2>
+    <div class="row">
+      <input type="text" id="r-zona" placeholder="Ciudad o zona (ej: Marbella, Fuengirola...)" value="Marbella">
+    </div>
+    <div class="row">
+      <label>Radio alrededor de la zona (km)</label>
+      <input type="number" id="r-radio" value="12" step="1">
+    </div>
+    <div class="row">
+      <label>Presupuesto máx. en bolsillo (€, 0 = sin límite)</label>
+      <input type="number" id="r-presupuesto" value="250" step="10">
+    </div>
+    <div class="row">
+      <input type="text" id="r-keywords" placeholder="Búsquedas (vacío = iPhone, PS5, AirPods, Switch...)">
+    </div>
+    <button class="btn btn-primary" id="btn-ruta" onclick="escanearRuta()">Escanear zona ahora</button>
+    <div class="status-box" id="r-estado" style="display:none;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Chollos encontrados en la zona</h2>
+    <div id="r-resultados"><div class="regla-meta">Introduce una ciudad y pulsa Escanear zona ahora.</div></div>
+  </div>
+</div>
+
+<!-- TAB 3: MANDOS PS5 -->
 <div id="tab-mandos" class="section">
   <div class="card">
     <h2>Filtros Mandos PS5 (DualSense)</h2>
@@ -148,7 +179,7 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 </div>
 
-<!-- TAB 3: IPHONES -->
+<!-- TAB 4: IPHONES -->
 <div id="tab-iphones" class="section">
   <div class="card">
     <h2>Filtros iPhones Málaga</h2>
@@ -173,7 +204,7 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 </div>
 
-<!-- TAB 4: OTROS CHOLLOS -->
+<!-- TAB 5: OTROS CHOLLOS -->
 <div id="tab-custom" class="section">
   <div class="card">
     <h2>Añadir nuevo producto a cazar</h2>
@@ -262,6 +293,64 @@ function renderCustom() {
   });
 }
 
+async function escanearRuta() {
+  const zona = document.getElementById('r-zona').value.trim();
+  const radio = parseFloat(document.getElementById('r-radio').value) || 12;
+  const presupuesto = parseFloat(document.getElementById('r-presupuesto').value) || 0;
+  const keywords = document.getElementById('r-keywords').value.trim();
+
+  if (!zona) { alert('Escribe una ciudad o zona'); return; }
+
+  const btn = document.getElementById('btn-ruta');
+  const est = document.getElementById('r-estado');
+  const cont = document.getElementById('r-resultados');
+
+  btn.disabled = true;
+  est.style.display = 'block';
+  est.innerText = `Ubicando "${zona}" y buscando chollos en un radio de ${radio} km...`;
+  cont.innerHTML = '<div class="regla-meta">Escaneando Wallapop en vivo...</div>';
+
+  try {
+    const r = await fetch('/api/ruta', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ zona, radio, presupuesto, keywords })
+    });
+    const d = await r.json();
+    if (d.error) {
+      est.innerText = 'Error: ' + d.error;
+      cont.innerHTML = '';
+      btn.disabled = false;
+      return;
+    }
+
+    est.innerText = `📍 ${d.zona_resuelta} · ${d.total} anuncios encontrados (≤ ${radio} km)`;
+    cont.innerHTML = '';
+    if (!d.items || !d.items.length) {
+      cont.innerHTML = '<div class="regla-meta">No hay anuncios dentro de ese radio y presupuesto ahora mismo.</div>';
+    } else {
+      d.items.forEach(it => {
+        const div = document.createElement('div');
+        div.className = 'regla-item';
+        div.innerHTML = `
+          <div class="regla-top">
+            <span class="regla-title">${it.titulo} — ${it.precio}€</span>
+            ${it.nuevo ? '<span class="badge-nuevo">NUEVO</span>' : ''}
+          </div>
+          <div class="regla-meta" style="margin-bottom:8px;">
+            📍 ${it.ciudad} · A <b>${it.dist} km</b> del punto indicado
+          </div>
+          <a class="btn btn-sec" href="${it.link}" target="_blank">Abrir en Wallapop</a>
+        `;
+        cont.appendChild(div);
+      });
+    }
+  } catch (e) {
+    est.innerText = 'Error de conexión al escanear ruta.';
+  }
+  btn.disabled = false;
+}
+
 async function addReglaCustom() {
   const nombre = document.getElementById('c-nombre').value.trim();
   const query = document.getElementById('c-query').value.trim();
@@ -340,7 +429,7 @@ async function limpiarVistos(tipo) {
 
 async function actualizarRepo() {
   await fetch('/api/actualizar');
-  alert('Todos los bots actualizados desde GitHub');
+  alert('Todos los bots actualizados desde GitHub. Reinicia a-Shell para cargar la nueva interfaz.');
 }
 
 function actualizarEstado(est) {
@@ -442,7 +531,11 @@ class Handler(BaseHTTPRequestHandler):
             self.responder_json({"ok": True})
         elif parsed.path == "/api/limpiar":
             tipo = qs.get("tipo", [""])[0]
-            mapa_db = {"mandos": "historial_mandos.db", "custom": "historial_custom.db"}
+            mapa_db = {
+                "mandos": "historial_mandos.db",
+                "custom": "historial_custom.db",
+                "ruta": "historial_ruta.db"
+            }
             db_name = mapa_db.get(tipo, "historial.db")
             if os.path.exists(db_name):
                 con = sqlite3.connect(db_name)
@@ -451,7 +544,7 @@ class Handler(BaseHTTPRequestHandler):
                 con.close()
             self.responder_json({"ok": True})
         elif parsed.path == "/api/actualizar":
-            for f in ["bot_action.py", "bot_mandos.py", "bot_custom.py", "app_visual.py"]:
+            for f in ["bot_action.py", "bot_mandos.py", "bot_custom.py", "bot_ruta.py", "app_visual.py"]:
                 url_raw = f"https://raw.githubusercontent.com/rafaparrra/radar-wallapop-malaga/main/{f}"
                 subprocess.run(["curl", "-sL", url_raw, "-o", f], check=False)
             ESTADO_EJECUCION["mensaje"] = "Código actualizado desde GitHub."
@@ -463,14 +556,28 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
+        length = int(self.headers.get("Content-Length", 0))
+        data = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+
         if parsed.path == "/api/guardar":
-            length = int(self.headers.get("Content-Length", 0))
-            data = json.loads(self.rfile.read(length).decode("utf-8"))
             tipo = qs.get("tipo", [""])[0]
             mapa_cfg = {"mandos": "config_mandos.json", "custom": "config_custom.json"}
             archivo = mapa_cfg.get(tipo, "config.json")
             escribir_json(archivo, data)
             self.responder_json({"ok": True})
+        elif parsed.path == "/api/ruta":
+            try:
+                import bot_ruta
+                res = bot_ruta.escanear_ruta(
+                    zona=data.get("zona", "Marbella"),
+                    radio_km=float(data.get("radio", 12)),
+                    max_precio=float(data.get("presupuesto", 0)),
+                    keywords_str=data.get("keywords", ""),
+                    notificar=True
+                )
+                self.responder_json(res)
+            except Exception as e:
+                self.responder_json({"error": str(e)})
 
 if __name__ == "__main__":
     url = f"http://127.0.0.1:{PORT}"
