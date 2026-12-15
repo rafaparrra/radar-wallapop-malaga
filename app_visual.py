@@ -139,15 +139,18 @@ HTML_APP = """<!DOCTYPE html>
       <input type="number" id="r-presupuesto" value="250" step="10">
     </div>
     <div class="row">
-      <input type="text" id="r-keywords" placeholder="Búsquedas (vacío = iPhone, PS5, AirPods, Switch...)">
+      <input type="text" id="r-keywords" placeholder="Búsquedas libres (solo para botón Todo / Libre)">
     </div>
-    <button class="btn btn-primary" id="btn-ruta" onclick="escanearRuta()">Escanear zona ahora</button>
+    <div class="grid-btns">
+      <button class="btn btn-primary" id="btn-ruta-iphones" onclick="escanearRuta('iphones')">Solo iPhones en zona</button>
+      <button class="btn btn-sec" id="btn-ruta-todo" onclick="escanearRuta('todo')">Todo / Búsqueda libre</button>
+    </div>
     <div class="status-box" id="r-estado" style="display:none;"></div>
   </div>
 
   <div class="card">
     <h2>Chollos encontrados en la zona</h2>
-    <div id="r-resultados"><div class="regla-meta">Introduce una ciudad y pulsa Escanear zona ahora.</div></div>
+    <div id="r-resultados"><div class="regla-meta">Introduce una ciudad y elige Solo iPhones en zona o Todo / Búsqueda libre.</div></div>
   </div>
 </div>
 
@@ -293,7 +296,7 @@ function renderCustom() {
   });
 }
 
-async function escanearRuta() {
+async function escanearRuta(modo) {
   const zona = document.getElementById('r-zona').value.trim();
   const radio = parseFloat(document.getElementById('r-radio').value) || 12;
   const presupuesto = parseFloat(document.getElementById('r-presupuesto').value) || 0;
@@ -301,26 +304,30 @@ async function escanearRuta() {
 
   if (!zona) { alert('Escribe una ciudad o zona'); return; }
 
-  const btn = document.getElementById('btn-ruta');
+  const btnIp = document.getElementById('btn-ruta-iphones');
+  const btnTd = document.getElementById('btn-ruta-todo');
   const est = document.getElementById('r-estado');
   const cont = document.getElementById('r-resultados');
 
-  btn.disabled = true;
+  btnIp.disabled = true;
+  btnTd.disabled = true;
   est.style.display = 'block';
-  est.innerText = `Ubicando "${zona}" y buscando chollos en un radio de ${radio} km...`;
+  const etiqueta = modo === 'iphones' ? 'solo iPhones' : 'búsqueda libre';
+  est.innerText = `Ubicando "${zona}" y buscando (${etiqueta}) en ${radio} km...`;
   cont.innerHTML = '<div class="regla-meta">Escaneando Wallapop en vivo...</div>';
 
   try {
     const r = await fetch('/api/ruta', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ zona, radio, presupuesto, keywords })
+      body: JSON.stringify({ zona, radio, presupuesto, keywords, modo })
     });
     const d = await r.json();
     if (d.error) {
       est.innerText = 'Error: ' + d.error;
       cont.innerHTML = '';
-      btn.disabled = false;
+      btnIp.disabled = false;
+      btnTd.disabled = false;
       return;
     }
 
@@ -348,7 +355,8 @@ async function escanearRuta() {
   } catch (e) {
     est.innerText = 'Error de conexión al escanear ruta.';
   }
-  btn.disabled = false;
+  btnIp.disabled = false;
+  btnTd.disabled = false;
 }
 
 async function addReglaCustom() {
@@ -573,6 +581,7 @@ class Handler(BaseHTTPRequestHandler):
                     radio_km=float(data.get("radio", 12)),
                     max_precio=float(data.get("presupuesto", 0)),
                     keywords_str=data.get("keywords", ""),
+                    modo=data.get("modo", "todo"),
                     notificar=True
                 )
                 self.responder_json(res)
