@@ -74,8 +74,6 @@ def crear_sesion_vinted():
 def extraer_precio_numero(val):
     if isinstance(val, (int, float)):
         return float(val)
-    if isinstance(val, dict):
-        return extraer_precio_numero(val.get("amount") or val.get("value") or 0)
     if isinstance(val, str):
         limpio = val.replace("€", "").replace("EUR", "").replace("\xa0", "").strip().replace(",", ".")
         m = re.search(r"\d+(?:\.\d+)?", limpio)
@@ -100,52 +98,39 @@ def buscar_vinted(sesion, query, max_precio):
         if r.status_code != 200:
             return []
 
-        html = r.text
+        html_limpio = r.text.replace("\\u002F", "/").replace("\\/", "/")
         items = []
         vistos = set()
 
-        # Patrón 1: objetos JSON con id, title, price y url
-        patron_json = re.compile(
-            r'\{"id":(\d+),"title":"([^"]+)","price":(\{[^}]+\}|"[0-9.,\s€]+"|[0-9]+(?:\.[0-9]+)?)[^}]*?"url":"([^"]+)"',
-            re.DOTALL
-        )
-        for m in patron_json.finditer(html):
+        for m in re.finditer(r'/items/(\d+)-([a-zA-Z0-9\-]+)(?:\?[^"\s<>\\]*)?', html_limpio):
             ad_id = m.group(1)
             if ad_id in vistos:
                 continue
             vistos.add(ad_id)
-            titulo = m.group(2).encode("utf-8").decode("unicode_escape", errors="ignore")
-            precio_raw = m.group(3)
-            url_item = m.group(4).replace("\\u002F", "/").replace("\\/", "/")
-            try:
-                precio_val = json.loads(precio_raw)
-            except Exception:
-                precio_val = precio_raw.strip('"')
+
+            slug = m.group(2)
+            titulo = slug.replace("-", " ").strip()
+
+            # Buscar precio en la ventana de HTML alrededor del enlace
+            ventana = html_limpio[max(0, m.start() - 150):m.end() + 500]
+            precio_val = 0.0
+            for pat in [
+                r'"amount"\s*:\s*"?([0-9]+(?:[.,][0-9]+)?)"?',
+                r'([0-9]+(?:[.,][0-9]{2}))\s*€',
+                r'€\s*([0-9]+(?:[.,][0-9]{2}))'
+            ]:
+                mp = re.search(pat, ventana)
+                if mp:
+                    precio_val = extraer_precio_numero(mp.group(1))
+                    if precio_val > 0:
+                        break
 
             items.append({
                 "id": ad_id,
                 "title": titulo,
                 "price": precio_val,
-                "url": url_item,
-                "user": {"login": "vinted"}
+                "url": f"https://www.vinted.es/items/{ad_id}-{slug}"
             })
-
-        # Patrón 2 de respaldo: enlaces directos a /items/<id>-<slug> en HTML
-        if not items:
-            for m in re.finditer(r'href="((?:https://www\.vinted\.es)?/items/(\d+)[^"]*)"[^>]*title="([^"]+)"', html):
-                url_item = m.group(1)
-                ad_id = m.group(2)
-                titulo = m.group(3)
-                if ad_id in vistos:
-                    continue
-                vistos.add(ad_id)
-                items.append({
-                    "id": ad_id,
-                    "title": titulo,
-                    "price": 0,
-                    "url": url_item,
-                    "user": {"login": "vinted"}
-                })
 
         print(f"             Extraídos {len(items)} anuncios")
         return items
@@ -170,8 +155,11 @@ def main():
     if args.modo in ("iphones", "todo"):
         tope_ip = float(cfg_ip.get("presupuesto_max", 300))
         bl_ip = [normalizar(w) for w in cfg_ip.get("blacklist", [])] + [
-            "funda", "cristal", "protector", "caja vacia", "solo caja", "carcasa",
-            "cable", "cargador", "icloud", "bloqueado", "placa", "piezas", "replica", "clon"
+            "funda", "coque", "hoesje", "cover", "custodia", "etui",
+            "cristal", "protector", "verre", "glass", "screenprotector",
+            "caja vacia", "solo caja", "boite vide", "empty box", "doos",
+            "carcasa", "cable", "cargador", "chargeur", "oplader",
+            "icloud", "bloqueado", "bloque", "placa", "piezas", "pour pieces", "replica", "clon"
         ]
         for q in ["iphone 13", "iphone 14", "iphone 15", "iphone 16", "iphone pro"]:
             tareas.append({
@@ -190,10 +178,11 @@ def main():
         tope_md = float(cfg_md.get("presupuesto_max", 30))
         solo_drift = cfg_md.get("solo_drift", True)
         bl_md = [normalizar(w) for w in cfg_md.get("blacklist", [])] + [
-            "funda", "caja", "cable", "soporte", "botones", "carcasa", "ps4", "dualshock",
-            "sin drift", "no drift", "sans drift", "senza drift", "ningun drift", "ningún drift"
+            "funda", "coque", "hoesje", "caja", "boite", "cable", "soporte", "stand",
+            "botones", "buttons", "carcasa", "shell", "ps4", "dualshock",
+            "sin drift", "no drift", "sans drift", "senza drift", "geen drift", "ningun drift"
         ]
-        palabras_drift = ["drift", "deriva", "stick", "joystick", "analogico", "analógico", "r3", "l3", "se mueve solo"]
+        palabras_drift = ["drift", "deriva", "stick", "joystick", "analogico", "r3", "l3", "se mueve"]
 
         for q in ["dualsense drift", "mando ps5 drift", "manette ps5 drift", "controller ps5 drift"]:
             tareas.append({
@@ -246,8 +235,7 @@ def main():
                 continue
 
             titulo = it.get("title", "") or ""
-            marca = it.get("brand_title", "") or ""
-            texto = normalizar(f"{titulo} {marca}")
+            texto = normalizar(titulo)
 
             if any(b and b in texto for b in t["bl"]):
                 continue
@@ -266,37 +254,32 @@ def main():
                         continue
 
             precio = extraer_precio_numero(it.get("price"))
-            if precio < t["min_precio"]:
+            if precio > 0 and precio < t["min_precio"]:
                 continue
 
-            total_casa = precio + t["extra_envio"]
-            if total_casa > t["tope"]:
+            total_casa = (precio + t["extra_envio"]) if precio > 0 else 0
+            if precio > 0 and total_casa > t["tope"]:
                 continue
 
             url_item = it.get("url") or f"https://www.vinted.es/items/{item_id}"
-            if url_item.startswith("/"):
-                url_item = "https://www.vinted.es" + url_item
-
-            user_obj = it.get("user") or {}
-            vendedor = user_obj.get("login", "vendedor")
+            txt_precio = f"{precio:.0f}€ (~{total_casa:.0f}€ en casa)" if precio > 0 else f"<= {t['tope']:.0f}€ (ver en anuncio)"
 
             marcar_visto(con, item_id, titulo, precio)
             cuerpo = (
                 f"Categoría: {t['cat']}\n"
-                f"Precio Vinted: {precio:.0f}€ -> En casa aprox: {total_casa:.0f}€\n"
-                f"Vendedor: @{vendedor}\n"
+                f"Precio: {txt_precio}\n"
                 f"{url_item}"
             )
             enviar_ntfy(
                 TOPIC_CHATS,
-                f"[Vinted] {total_casa:.0f}€: {titulo[:42]}",
+                f"[Vinted] {titulo[:48]}",
                 cuerpo,
                 url=url_item,
                 prioridad="high",
                 tags="shopping_bags,euro"
             )
             enviados += 1
-            print(f"[VINTED] {t['cat']}: {titulo} -> {precio}€ (~{total_casa}€ en casa)")
+            print(f"[VINTED] {t['cat']}: {titulo} -> {txt_precio}")
 
         time.sleep(random.uniform(1.5, 2.8))
 
