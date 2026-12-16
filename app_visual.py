@@ -13,7 +13,7 @@ os.chdir(BASE_DIR)
 
 ESTADO_EJECUCION = {
     "corriendo": False,
-    "mensaje": "Listo para escanear",
+    "mensaje": "Simbionte listo para cazar",
     "ultimo_log": ""
 }
 
@@ -22,68 +22,234 @@ HTML_APP = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Radar Wallapop Málaga</title>
+<title>Venom Radar · Málaga</title>
 <style>
   :root {
-    --bg: #0d1117;
-    --card: #161b22;
-    --border: #30363d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #13c1ac;
-    --accent-dark: #0e9686;
-    --danger: #f85149;
+    --bg: #040406;
+    --card: #0c0c10;
+    --border: #2b1216;
+    --text: #f5f5f7;
+    --muted: #9ca3af;
+    --accent: #e11d2e;
+    --accent-dark: #9f1220;
+    --venom-white: #ffffff;
+    --danger: #ff4d5a;
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 90px; }
-  h1 { font-size: 19px; margin: 4px 0 12px; display: flex; align-items: center; justify-content: space-between; }
-  .badge { font-size: 11px; padding: 4px 9px; border-radius: 20px; background: #1f2937; color: var(--accent); border: 1px solid var(--border); }
-  .tabs { display: flex; gap: 4px; margin-bottom: 14px; background: var(--card); padding: 4px; border-radius: 12px; border: 1px solid var(--border); overflow-x: auto; }
-  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
-  .tab.active { background: var(--accent); color: #052e29; }
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 85% 8%, rgba(225, 29, 46, 0.16), transparent 40%),
+      radial-gradient(circle at 12% 75%, rgba(255, 255, 255, 0.04), transparent 45%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cpath d='M0 40 Q 60 10, 110 55 T 220 35 M0 150 Q 80 190, 140 130 T 220 170 M40 0 Q 20 80, 75 130 T 50 220 M170 0 Q 195 70, 145 140 T 185 220' fill='none' stroke='%23181820' stroke-width='1.4'/%3E%3C/svg%3E");
+    color: var(--text);
+    padding: 14px 14px 90px;
+  }
+  .venom-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 2px 0 14px;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #09090d 0%, #16090c 100%);
+    border: 1px solid #3a141a;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+  }
+  .venom-brand { display: flex; align-items: center; gap: 10px; }
+  .venom-title {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #ffffff;
+    text-shadow: 0 0 12px rgba(225, 29, 46, 0.55);
+  }
+  .venom-sub { font-size: 10px; color: #ff6b77; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .badge {
+    font-size: 10px;
+    padding: 4px 9px;
+    border-radius: 20px;
+    background: #1d090d;
+    color: #ff6b77;
+    border: 1px solid #591822;
+    font-weight: 700;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 14px;
+    background: var(--card);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.15s;
+  }
+  .tab.active {
+    background: var(--venom-white);
+    color: #050507;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+  }
   .section { display: none; }
   .section.active { display: block; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 12px; }
-  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--text); }
+  .card {
+    background: rgba(12, 12, 16, 0.94);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 13px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  }
+  .card h2 {
+    font-size: 14px;
+    margin: 0 0 10px;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card h2::before {
+    content: "";
+    display: inline-block;
+    width: 4px;
+    height: 14px;
+    background: var(--accent);
+    border-radius: 3px;
+    box-shadow: 0 0 8px var(--accent);
+  }
   .grid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .btn { width: 100%; border: none; border-radius: 10px; padding: 12px 10px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
-  .btn-primary { background: var(--accent); color: #042925; }
-  .btn-primary:active { background: var(--accent-dark); }
-  .btn-sec { background: #21262d; color: var(--text); border: 1px solid var(--border); }
-  .btn-danger { background: #3b1719; color: #ff7b72; border: 1px solid #6e272a; padding: 6px 10px; font-size: 12px; width: auto; }
+  .btn {
+    width: 100%;
+    border: none;
+    border-radius: 11px;
+    padding: 12px 10px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+    transition: transform 0.08s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, #e11d2e 0%, #99111e 100%);
+    color: #ffffff;
+    border: 1px solid #ff4d5a;
+    box-shadow: 0 4px 14px rgba(225, 29, 46, 0.35);
+  }
+  .btn-venom {
+    background: #ffffff;
+    color: #050507;
+    border: 1px solid #ffffff;
+    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.2);
+  }
+  .btn-sec {
+    background: #15141a;
+    color: #f3f4f6;
+    border: 1px solid #2e1b20;
+  }
+  .btn-danger {
+    background: #381016;
+    color: #ff7b86;
+    border: 1px solid #751d29;
+    padding: 6px 10px;
+    font-size: 12px;
+    width: auto;
+  }
   .btn-full { grid-column: span 2; }
-  .btn:disabled { opacity: 0.5; }
-  .status-box { margin-top: 10px; padding: 10px; border-radius: 10px; background: #0b131e; border: 1px solid #1f3a52; font-size: 12px; color: #79c0ff; }
+  .btn:disabled { opacity: 0.45; }
+  .status-box {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #13080a;
+    border: 1px solid #521620;
+    font-size: 12px;
+    color: #ff8a93;
+    font-weight: 600;
+  }
   .row { display: flex; gap: 8px; align-items: center; margin-bottom: 9px; }
   .row label { flex: 1; font-size: 13px; color: var(--muted); }
   input[type="number"], input[type="text"] {
-    background: #0d1117; border: 1px solid var(--border); color: var(--text);
-    padding: 9px 10px; border-radius: 9px; font-size: 14px; width: 100px;
+    background: #07070a;
+    border: 1px solid #33191e;
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: 9px;
+    font-size: 14px;
+    width: 100px;
   }
   input[type="text"] { width: 100%; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .tag { background: #21262d; border: 1px solid var(--border); padding: 5px 9px; border-radius: 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+  .tag {
+    background: #181215;
+    border: 1px solid #3a1a20;
+    padding: 5px 9px;
+    border-radius: 8px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
   .tag span { color: var(--danger); font-weight: bold; cursor: pointer; }
-  .log-box { font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #090c10; padding: 10px; border-radius: 9px; border: 1px solid var(--border); max-height: 210px; overflow-y: auto; white-space: pre-wrap; color: #a5d6ff; }
+  .log-box {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    background: #040406;
+    padding: 10px;
+    border-radius: 9px;
+    border: 1px solid #2b1216;
+    max-height: 210px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    color: #fca5a5;
+  }
   .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
   .switch input { opacity: 0; width: 0; height: 0; }
-  .slider { position: absolute; cursor: pointer; inset: 0; background-color: #30363d; border-radius: 24px; transition: .2s; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background-color: #261e21; border-radius: 24px; transition: .2s; }
   .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: .2s; }
   input:checked + .slider { background-color: var(--accent); }
   input:checked + .slider:before { transform: translateX(20px); }
-  .regla-item { background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .regla-item { background: #08080b; border: 1px solid #2e1519; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
   .regla-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }
-  .regla-title { font-weight: 700; font-size: 14px; color: var(--accent); }
+  .regla-title { font-weight: 800; font-size: 14px; color: #ffffff; }
   .regla-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
-  .badge-nuevo { background: #13c1ac22; color: var(--accent); border: 1px solid var(--accent); font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 700; }
+  .badge-nuevo { background: #ffffff; color: #050507; font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 900; }
 </style>
 </head>
 <body>
 
-<h1>
-  <span>Radar Wallapop</span>
-  <span class="badge">Málaga · Datos Móviles</span>
-</h1>
+<div class="venom-header">
+  <div class="venom-brand">
+    <!-- Emblema ojos simbionte Venom -->
+    <svg width="42" height="28" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 14 C 24 10, 46 28, 54 52 C 42 58, 22 50, 12 34 C 7 26, 5 18, 8 14 Z" fill="#ffffff"/>
+      <path d="M18 22 C 28 22, 40 32, 45 44 C 36 46, 24 40, 18 30 Z" fill="#e11d2e" opacity="0.28"/>
+      <path d="M112 14 C 96 10, 74 28, 66 52 C 78 58, 98 50, 108 34 C 113 26, 115 18, 112 14 Z" fill="#ffffff"/>
+      <path d="M102 22 C 92 22, 80 32, 75 44 C 84 46, 96 40, 102 30 Z" fill="#e11d2e" opacity="0.28"/>
+    </svg>
+    <div>
+      <div class="venom-title">VENOM RADAR</div>
+      <div class="venom-sub">We Are Hunting Deals</div>
+    </div>
+  </div>
+  <span class="badge">Málaga · 5G</span>
+</div>
 
 <div class="tabs">
   <div class="tab active" onclick="verTab('radar', this)">Escanear</div>
@@ -96,13 +262,19 @@ HTML_APP = """<!DOCTYPE html>
 <!-- TAB 1: RADAR -->
 <div id="tab-radar" class="section active">
   <div class="card">
-    <h2>Lanzar búsqueda en vivo (Base Málaga)</h2>
+    <h2>Cacería Wallapop (Base Málaga)</h2>
     <div class="grid-btns">
-      <button class="btn btn-primary btn-full" id="btn-todos" onclick="lanzar('todos')">Escanear TODO (iPhones + Mandos + Otros)</button>
+      <button class="btn btn-venom btn-full" id="btn-todos" onclick="lanzar('todos')">ESCANEAR TODO WALLAPOP</button>
       <button class="btn btn-sec" id="btn-iphones" onclick="lanzar('iphones')">Solo iPhones</button>
       <button class="btn btn-sec" id="btn-mandos" onclick="lanzar('mandos')">Solo Mandos PS5</button>
       <button class="btn btn-sec btn-full" id="btn-custom" onclick="lanzar('custom')">Solo Otros Chollos</button>
-      <button class="btn btn-primary btn-full" id="btn-vinted" onclick="lanzar('vinted')">Vinted Europa (Todo)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Cacería Vinted Europa</h2>
+    <div class="grid-btns">
+      <button class="btn btn-primary btn-full" id="btn-vinted" onclick="lanzar('vinted')">VINTED EUROPA (TODO)</button>
       <button class="btn btn-sec" id="btn-vinted-iphones" onclick="lanzar('vinted_iphones')">Vinted iPhones</button>
       <button class="btn btn-sec" id="btn-vinted-mandos" onclick="lanzar('vinted_mandos')">Vinted Mandos PS5</button>
     </div>
@@ -110,7 +282,7 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>Registro en vivo</h2>
+    <h2>Registro del Simbionte</h2>
     <div class="log-box" id="log-txt">Sin ejecuciones recientes.</div>
   </div>
 
@@ -153,7 +325,7 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>Chollos encontrados en la zona</h2>
+    <h2>Presas localizadas en la zona</h2>
     <div id="r-resultados"><div class="regla-meta">Introduce una ciudad y elige Solo iPhones en zona o Todo / Búsqueda libre.</div></div>
   </div>
 </div>
@@ -216,7 +388,7 @@ HTML_APP = """<!DOCTYPE html>
   <div class="card">
     <h2>Añadir nuevo producto a cazar</h2>
     <div class="row"><input type="text" id="c-nombre" placeholder="Nombre (ej: Apple Watch S9)"></div>
-    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda Wallapop (ej: apple watch series 9)"></div>
+    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda (ej: apple watch series 9)"></div>
     <div class="row">
       <label>Tope puesto en casa (€)</label>
       <input type="number" id="c-tope" value="150" step="5">
@@ -482,7 +654,7 @@ def escribir_json(ruta, data):
 
 def ejecutar_scripts(objetivo):
     ESTADO_EJECUCION["corriendo"] = True
-    ESTADO_EJECUCION["mensaje"] = f"Escaneando ({objetivo}) con tus datos móviles..."
+    ESTADO_EJECUCION["mensaje"] = f"Cazando ({objetivo}) con tus datos móviles..."
     ESTADO_EJECUCION["ultimo_log"] = ""
     comandos = []
     if objetivo in ("iphones", "todos"):
@@ -509,7 +681,7 @@ def ejecutar_scripts(objetivo):
         proc.wait()
 
     ESTADO_EJECUCION["corriendo"] = False
-    ESTADO_EJECUCION["mensaje"] = "Barrido completado. Revisa tus notificaciones ntfy."
+    ESTADO_EJECUCION["mensaje"] = "Cacería completada. Revisa tus notificaciones ntfy."
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
