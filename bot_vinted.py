@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import random
+import re
 import sqlite3
 import time
 import unicodedata
@@ -65,47 +66,92 @@ def crear_sesion_vinted():
     except Exception as e:
         print(f"[Error sesión Vinted] {e}")
     s.headers.update({
-        "Accept": "application/json, text/plain, */*",
         "Referer": "https://www.vinted.es/",
-        "X-Requested-With": "XMLHttpRequest"
+        "Upgrade-Insecure-Requests": "1"
     })
     return s
 
+def extraer_precio_numero(val):
+    if isinstance(val, (int, float)):
+        return float(val)
+    if isinstance(val, dict):
+        return extraer_precio_numero(val.get("amount") or val.get("value") or 0)
+    if isinstance(val, str):
+        limpio = val.replace("€", "").replace("EUR", "").replace("\xa0", "").strip().replace(",", ".")
+        m = re.search(r"\d+(?:\.\d+)?", limpio)
+        if m:
+            try:
+                return float(m.group(0))
+            except Exception:
+                return 0.0
+    return 0.0
+
 def buscar_vinted(sesion, query, max_precio):
-    url = "https://www.vinted.es/api/v2/catalog/items"
+    url = "https://www.vinted.es/catalog"
     params = {
         "search_text": query,
         "price_to": int(max_precio),
         "currency": "EUR",
-        "order": "newest_first",
-        "per_page": 40
+        "order": "newest_first"
     }
     try:
         r = sesion.get(url, params=params, timeout=15)
-        print(f"[Vinted API] '{query}' (<={int(max_precio)}€) -> HTTP {r.status_code}")
-        if r.status_code == 401 or r.status_code == 403:
-            # Renovar cookie si caducó o saltó reto
-            sesion.get("https://www.vinted.es/", timeout=15)
-            time.sleep(1.5)
-            r = sesion.get(url, params=params, timeout=15)
+        print(f"[Vinted Web] '{query}' (<={int(max_precio)}€) -> HTTP {r.status_code}")
         if r.status_code != 200:
             return []
-        data = r.json()
-        items = data.get("items", [])
-        print(f"             Recibidos {len(items)} anuncios")
+
+        html = r.text
+        items = []
+        vistos = set()
+
+        # Patrón 1: objetos JSON con id, title, price y url
+        patron_json = re.compile(
+            r'\{"id":(\d+),"title":"([^"]+)","price":(\{[^}]+\}|"[0-9.,\s€]+"|[0-9]+(?:\.[0-9]+)?)[^}]*?"url":"([^"]+)"',
+            re.DOTALL
+        )
+        for m in patron_json.finditer(html):
+            ad_id = m.group(1)
+            if ad_id in vistos:
+                continue
+            vistos.add(ad_id)
+            titulo = m.group(2).encode("utf-8").decode("unicode_escape", errors="ignore")
+            precio_raw = m.group(3)
+            url_item = m.group(4).replace("\\u002F", "/").replace("\\/", "/")
+            try:
+                precio_val = json.loads(precio_raw)
+            except Exception:
+                precio_val = precio_raw.strip('"')
+
+            items.append({
+                "id": ad_id,
+                "title": titulo,
+                "price": precio_val,
+                "url": url_item,
+                "user": {"login": "vinted"}
+            })
+
+        # Patrón 2 de respaldo: enlaces directos a /items/<id>-<slug> en HTML
+        if not items:
+            for m in re.finditer(r'href="((?:https://www\.vinted\.es)?/items/(\d+)[^"]*)"[^>]*title="([^"]+)"', html):
+                url_item = m.group(1)
+                ad_id = m.group(2)
+                titulo = m.group(3)
+                if ad_id in vistos:
+                    continue
+                vistos.add(ad_id)
+                items.append({
+                    "id": ad_id,
+                    "title": titulo,
+                    "price": 0,
+                    "url": url_item,
+                    "user": {"login": "vinted"}
+                })
+
+        print(f"             Extraídos {len(items)} anuncios")
         return items
     except Exception as e:
-        print(f"[Error Vinted API] {e}")
+        print(f"[Error Vinted Web] {e}")
         return []
-
-def extraer_precio(item):
-    p = item.get("price")
-    if isinstance(p, dict):
-        return float(p.get("amount", 0) or 0)
-    try:
-        return float(p or 0)
-    except Exception:
-        return 0.0
 
 def main():
     parser = argparse.ArgumentParser()
@@ -132,9 +178,11 @@ def main():
                 "cat": "iPhone Vinted",
                 "query": q,
                 "tope": tope_ip,
-                "extra_envio": 12.0,  # protección comprador + envío UE estimado
+                "extra_envio": 12.0,
                 "min_precio": 60.0,
                 "req": ["iphone"],
+                "req_any": False,
+                "exigir_drift": False,
                 "bl": bl_ip
             })
 
@@ -161,7 +209,6 @@ def main():
                 "bl": bl_md
             })
 
-
     if args.modo in ("custom", "todo"):
         bl_gl = [normalizar(w) for w in cfg_cu.get("blacklist_global", [])]
         for b in cfg_cu.get("busquedas", []):
@@ -175,6 +222,7 @@ def main():
                 "min_precio": 5.0,
                 "req": [normalizar(x) for x in b.get("obligatorias", []) if x.strip()],
                 "req_any": False,
+                "exigir_drift": False,
                 "bl": bl_gl + [normalizar(x) for x in b.get("blacklist", []) if x.strip()]
             })
 
@@ -208,7 +256,6 @@ def main():
                 if not any(pd in texto for pd in t.get("palabras_drift", [])):
                     continue
 
-
             reqs = t.get("req", [])
             if reqs:
                 if t.get("req_any"):
@@ -218,7 +265,7 @@ def main():
                     if not all(r in texto for r in reqs):
                         continue
 
-            precio = extraer_precio(it)
+            precio = extraer_precio_numero(it.get("price"))
             if precio < t["min_precio"]:
                 continue
 
