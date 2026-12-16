@@ -140,20 +140,27 @@ def main():
 
     if args.modo in ("mandos", "todo"):
         tope_md = float(cfg_md.get("presupuesto_max", 30))
+        solo_drift = cfg_md.get("solo_drift", True)
         bl_md = [normalizar(w) for w in cfg_md.get("blacklist", [])] + [
-            "funda", "caja", "cable", "soporte", "botones", "carcasa", "ps4", "dualshock"
+            "funda", "caja", "cable", "soporte", "botones", "carcasa", "ps4", "dualshock",
+            "sin drift", "no drift", "sans drift", "senza drift", "ningun drift", "ningún drift"
         ]
-        for q in ["dualsense drift", "mando ps5 drift", "dualsense ps5"]:
+        palabras_drift = ["drift", "deriva", "stick", "joystick", "analogico", "analógico", "r3", "l3", "se mueve solo"]
+
+        for q in ["dualsense drift", "mando ps5 drift", "manette ps5 drift", "controller ps5 drift"]:
             tareas.append({
                 "cat": "Mando PS5 Vinted",
                 "query": q,
                 "tope": tope_md,
                 "extra_envio": 6.0,
                 "min_precio": 6.0,
-                "req": ["dualsense", "ps5"],  # al menos una
+                "req": ["dualsense", "ps5"],
                 "req_any": True,
+                "exigir_drift": solo_drift,
+                "palabras_drift": palabras_drift,
                 "bl": bl_md
             })
+
 
     if args.modo in ("custom", "todo"):
         bl_gl = [normalizar(w) for w in cfg_cu.get("blacklist_global", [])]
