@@ -10,8 +10,8 @@ import requests
 
 TOPIC_IPHONE_VINTED = "iphone_vinted_rafaparrra"
 TOPIC_MANDO_VINTED = "mando_vinted_rafaparrra"
-TOPIC_VARIOS = "chollos_varios_malaga_rafaparrra"
-TOPIC_ORDENES_VARIOS = "ordenes_varios_rafaparrra"
+TOPIC_VARIOS = "otros_vinted_rafaparrra"
+TOPIC_ORDENES_VARIOS = "radar_logs_rafaparrra"
 DB_FILE = "historial_vinted.db"
 
 DEFAULT_PRECIOS_IPHONE = [
