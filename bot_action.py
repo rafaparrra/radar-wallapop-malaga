@@ -16,8 +16,8 @@ LAT_BASE = 36.6918
 LON_BASE = -4.4535
 
 DEFAULT_CONFIG = {
-    "ntfy_topic": "chollos_iphone_malaga_rafaparrra",
-    "ntfy_cmd_topic": "ordenes_iphone_rafaparrra",
+    "ntfy_topic": "iphone_wallapop_rafaparrra",
+    "ntfy_cmd_topic": "radar_logs_rafaparrra",
     "presupuesto_max": 300.0,
     "margen_min": 30.0,
     "blacklist": [
