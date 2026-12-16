@@ -13,7 +13,7 @@ os.chdir(BASE_DIR)
 
 ESTADO_EJECUCION = {
     "corriendo": False,
-    "mensaje": "Simbionte listo para cazar",
+    "mensaje": "Listo para escanear",
     "ultimo_log": ""
 }
 
@@ -22,7 +22,7 @@ HTML_APP = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Venom Radar · Málaga</title>
+<title>Radar Wallapop Málaga</title>
 <style>
   :root {
     --bg: #040406;
@@ -60,15 +60,13 @@ HTML_APP = """<!DOCTYPE html>
   .venom-brand { display: flex; align-items: center; gap: 10px; }
   .venom-title {
     font-size: 18px;
-    font-weight: 900;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: 0.4px;
     color: #ffffff;
-    text-shadow: 0 0 12px rgba(225, 29, 46, 0.55);
+    text-shadow: 0 0 12px rgba(225, 29, 46, 0.45);
   }
-  .venom-sub { font-size: 10px; color: #ff6b77; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
   .badge {
-    font-size: 10px;
+    font-size: 11px;
     padding: 4px 9px;
     border-radius: 20px;
     background: #1d090d;
@@ -92,7 +90,7 @@ HTML_APP = """<!DOCTYPE html>
     padding: 8px 4px;
     border-radius: 9px;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 700;
     color: var(--muted);
     cursor: pointer;
     white-space: nowrap;
@@ -101,7 +99,7 @@ HTML_APP = """<!DOCTYPE html>
   .tab.active {
     background: var(--venom-white);
     color: #050507;
-    box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
   }
   .section { display: none; }
   .section.active { display: block; }
@@ -114,13 +112,12 @@ HTML_APP = """<!DOCTYPE html>
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
   }
   .card h2 {
-    font-size: 14px;
+    font-size: 15px;
     margin: 0 0 10px;
     color: #ffffff;
-    letter-spacing: 0.3px;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
   }
   .card h2::before {
     content: "";
@@ -138,7 +135,7 @@ HTML_APP = """<!DOCTYPE html>
     border-radius: 11px;
     padding: 12px 10px;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 700;
     cursor: pointer;
     text-decoration: none;
     display: inline-block;
@@ -181,7 +178,6 @@ HTML_APP = """<!DOCTYPE html>
     border: 1px solid #521620;
     font-size: 12px;
     color: #ff8a93;
-    font-weight: 600;
   }
   .row { display: flex; gap: 8px; align-items: center; margin-bottom: 9px; }
   .row label { flex: 1; font-size: 13px; color: var(--muted); }
@@ -227,28 +223,24 @@ HTML_APP = """<!DOCTYPE html>
   input:checked + .slider:before { transform: translateX(20px); }
   .regla-item { background: #08080b; border: 1px solid #2e1519; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
   .regla-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }
-  .regla-title { font-weight: 800; font-size: 14px; color: #ffffff; }
+  .regla-title { font-weight: 700; font-size: 14px; color: #ffffff; }
   .regla-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
-  .badge-nuevo { background: #ffffff; color: #050507; font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 900; }
+  .badge-nuevo { background: #ffffff; color: #050507; font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 800; }
 </style>
 </head>
 <body>
 
 <div class="venom-header">
   <div class="venom-brand">
-    <!-- Emblema ojos simbionte Venom -->
-    <svg width="42" height="28" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
+    <svg width="40" height="26" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
       <path d="M8 14 C 24 10, 46 28, 54 52 C 42 58, 22 50, 12 34 C 7 26, 5 18, 8 14 Z" fill="#ffffff"/>
       <path d="M18 22 C 28 22, 40 32, 45 44 C 36 46, 24 40, 18 30 Z" fill="#e11d2e" opacity="0.28"/>
       <path d="M112 14 C 96 10, 74 28, 66 52 C 78 58, 98 50, 108 34 C 113 26, 115 18, 112 14 Z" fill="#ffffff"/>
       <path d="M102 22 C 92 22, 80 32, 75 44 C 84 46, 96 40, 102 30 Z" fill="#e11d2e" opacity="0.28"/>
     </svg>
-    <div>
-      <div class="venom-title">VENOM RADAR</div>
-      <div class="venom-sub">We Are Hunting Deals</div>
-    </div>
+    <div class="venom-title">Radar Wallapop</div>
   </div>
-  <span class="badge">Málaga · 5G</span>
+  <span class="badge">Málaga · Datos Móviles</span>
 </div>
 
 <div class="tabs">
@@ -262,19 +254,13 @@ HTML_APP = """<!DOCTYPE html>
 <!-- TAB 1: RADAR -->
 <div id="tab-radar" class="section active">
   <div class="card">
-    <h2>Cacería Wallapop (Base Málaga)</h2>
+    <h2>Lanzar búsqueda en vivo (Base Málaga)</h2>
     <div class="grid-btns">
-      <button class="btn btn-venom btn-full" id="btn-todos" onclick="lanzar('todos')">ESCANEAR TODO WALLAPOP</button>
+      <button class="btn btn-venom btn-full" id="btn-todos" onclick="lanzar('todos')">Escanear TODO (iPhones + Mandos + Otros)</button>
       <button class="btn btn-sec" id="btn-iphones" onclick="lanzar('iphones')">Solo iPhones</button>
       <button class="btn btn-sec" id="btn-mandos" onclick="lanzar('mandos')">Solo Mandos PS5</button>
       <button class="btn btn-sec btn-full" id="btn-custom" onclick="lanzar('custom')">Solo Otros Chollos</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>Cacería Vinted Europa</h2>
-    <div class="grid-btns">
-      <button class="btn btn-primary btn-full" id="btn-vinted" onclick="lanzar('vinted')">VINTED EUROPA (TODO)</button>
+      <button class="btn btn-primary btn-full" id="btn-vinted" onclick="lanzar('vinted')">Vinted Europa (Todo)</button>
       <button class="btn btn-sec" id="btn-vinted-iphones" onclick="lanzar('vinted_iphones')">Vinted iPhones</button>
       <button class="btn btn-sec" id="btn-vinted-mandos" onclick="lanzar('vinted_mandos')">Vinted Mandos PS5</button>
     </div>
@@ -282,7 +268,7 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>Registro del Simbionte</h2>
+    <h2>Registro en vivo</h2>
     <div class="log-box" id="log-txt">Sin ejecuciones recientes.</div>
   </div>
 
@@ -325,7 +311,7 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>Presas localizadas en la zona</h2>
+    <h2>Chollos encontrados en la zona</h2>
     <div id="r-resultados"><div class="regla-meta">Introduce una ciudad y elige Solo iPhones en zona o Todo / Búsqueda libre.</div></div>
   </div>
 </div>
@@ -388,7 +374,7 @@ HTML_APP = """<!DOCTYPE html>
   <div class="card">
     <h2>Añadir nuevo producto a cazar</h2>
     <div class="row"><input type="text" id="c-nombre" placeholder="Nombre (ej: Apple Watch S9)"></div>
-    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda (ej: apple watch series 9)"></div>
+    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda Wallapop (ej: apple watch series 9)"></div>
     <div class="row">
       <label>Tope puesto en casa (€)</label>
       <input type="number" id="c-tope" value="150" step="5">
@@ -654,7 +640,7 @@ def escribir_json(ruta, data):
 
 def ejecutar_scripts(objetivo):
     ESTADO_EJECUCION["corriendo"] = True
-    ESTADO_EJECUCION["mensaje"] = f"Cazando ({objetivo}) con tus datos móviles..."
+    ESTADO_EJECUCION["mensaje"] = f"Escaneando ({objetivo}) con tus datos móviles..."
     ESTADO_EJECUCION["ultimo_log"] = ""
     comandos = []
     if objetivo in ("iphones", "todos"):
@@ -681,7 +667,7 @@ def ejecutar_scripts(objetivo):
         proc.wait()
 
     ESTADO_EJECUCION["corriendo"] = False
-    ESTADO_EJECUCION["mensaje"] = "Cacería completada. Revisa tus notificaciones ntfy."
+    ESTADO_EJECUCION["mensaje"] = "Barrido completado. Revisa tus notificaciones ntfy."
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
