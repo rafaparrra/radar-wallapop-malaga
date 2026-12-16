@@ -331,11 +331,31 @@ def main():
         bl_md = [normalizar(w) for w in cfg_md.get("blacklist", [])] + [
             "funda", "coque", "hoesje", "caja", "boite", "cable", "soporte", "stand",
             "botones", "buttons", "carcasa", "shell", "ps4", "dualshock",
+            "reparacion", "reparation", "riparazione", "reparatie", "forfait", "service",
+            "kit", "outil", "outils", "herramienta", "destornillador", "tournevis",
+            "modulo", "module", "potentiometre", "potenciometro", "capteur", "sensor",
+            "hall effect", "tmr", "alps", "nappe", "flex", "ressort", "muelle",
+            "piece detachee", "pieces detachees", "repuesto", "recambio", "rechange",
             "sin drift", "no drift", "sans drift", "senza drift", "geen drift", "ningun drift"
         ]
-        palabras_drift = ["drift", "deriva", "stick", "joystick", "analogico", "r3", "l3", "se mueve"]
+        # Incluye fallos reales en ES / FR / IT / NL además de drift
+        palabras_fallo = [
+            "drift", "deriva", "stick", "joystick", "analogico", "r3", "l3", "se mueve",
+            "hs", "hors service", "defectueux", "defectueuse", "panne", "en panne",
+            "abime", "casse", "pour pieces", "para piezas", "averiado", "fallo",
+            "non funzionante", "guasto", "difettoso", "kapot", "defect"
+        ]
 
-        for q in ["dualsense drift", "mando ps5 drift", "manette ps5 drift", "controller ps5 drift"]:
+        busquedas_mandos = [
+            "dualsense drift",
+            "dualsense hs",
+            "manette ps5 hs",
+            "manette ps5 drift",
+            "mando ps5 drift",
+            "mando ps5 averiado"
+        ]
+
+        for q in busquedas_mandos:
             tareas_varios.append({
                 "cat": "Mando PS5 Vinted",
                 "topic": TOPIC_MANDO_VINTED,
@@ -343,13 +363,14 @@ def main():
                 "query": q,
                 "tope": tope_md,
                 "extra_envio": 6.0,
-                "min_precio": 6.0,
-                "req": ["dualsense", "ps5"],
+                "min_precio": 8.0,  # evita repuestos sueltos de 2-5 €
+                "req": ["dualsense", "ps5", "playstation 5"],
                 "req_any": True,
                 "exigir_drift": solo_drift,
-                "palabras_drift": palabras_drift,
+                "palabras_drift": palabras_fallo,
                 "bl": bl_md
             })
+
 
     if args.modo in ("custom", "todo"):
         bl_gl = [normalizar(w) for w in cfg_cu.get("blacklist_global", [])]
