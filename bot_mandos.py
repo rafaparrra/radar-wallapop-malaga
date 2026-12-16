@@ -13,8 +13,8 @@ LAT_BASE = 36.6918
 LON_BASE = -4.4535
 RADIO_KM_LOCAL = 25.0
 
-TOPIC_CHATS = "chollos_mandos_malaga_rafaparrra"
-TOPIC_ORDENES = "ordenes_mandos_rafaparrra"
+TOPIC_CHATS = "mando_wallapop_rafaparrra"
+TOPIC_ORDENES = "radar_logs_rafaparrra"
 
 DB_FILE = "historial_mandos.db"
 CONFIG_FILE = "config_mandos.json"
