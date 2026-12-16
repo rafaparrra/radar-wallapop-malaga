@@ -204,6 +204,11 @@ def main():
             if any(b and b in texto for b in t["bl"]):
                 continue
 
+            if t.get("exigir_drift"):
+                if not any(pd in texto for pd in t.get("palabras_drift", [])):
+                    continue
+
+
             reqs = t.get("req", [])
             if reqs:
                 if t.get("req_any"):
