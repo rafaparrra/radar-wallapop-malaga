@@ -102,6 +102,9 @@ HTML_APP = """<!DOCTYPE html>
       <button class="btn btn-sec" id="btn-iphones" onclick="lanzar('iphones')">Solo iPhones</button>
       <button class="btn btn-sec" id="btn-mandos" onclick="lanzar('mandos')">Solo Mandos PS5</button>
       <button class="btn btn-sec btn-full" id="btn-custom" onclick="lanzar('custom')">Solo Otros Chollos</button>
+      <button class="btn btn-primary btn-full" id="btn-vinted" onclick="lanzar('vinted')">Vinted Europa (Todo)</button>
+      <button class="btn btn-sec" id="btn-vinted-iphones" onclick="lanzar('vinted_iphones')">Vinted iPhones</button>
+      <button class="btn btn-sec" id="btn-vinted-mandos" onclick="lanzar('vinted_mandos')">Vinted Mandos PS5</button>
     </div>
     <div class="status-box" id="estado-txt">Cargando estado...</div>
   </div>
@@ -118,6 +121,7 @@ HTML_APP = """<!DOCTYPE html>
       <button class="btn btn-sec" onclick="limpiarVistos('mandos')">Limpiar Mandos</button>
       <button class="btn btn-sec" onclick="limpiarVistos('custom')">Limpiar Otros</button>
       <button class="btn btn-sec" onclick="limpiarVistos('ruta')">Limpiar Ruta</button>
+      <button class="btn btn-sec btn-full" onclick="limpiarVistos('vinted')">Limpiar historial Vinted</button>
       <button class="btn btn-primary btn-full" onclick="actualizarRepo()">Actualizar bots desde GitHub</button>
     </div>
   </div>
@@ -443,8 +447,9 @@ async function actualizarRepo() {
 function actualizarEstado(est) {
   document.getElementById('estado-txt').innerText = est.mensaje;
   document.getElementById('log-txt').innerText = est.ultimo_log || 'Sin ejecuciones recientes.';
-  ['btn-todos', 'btn-iphones', 'btn-mandos', 'btn-custom'].forEach(id => {
-    document.getElementById(id).disabled = est.corriendo;
+  ['btn-todos', 'btn-iphones', 'btn-mandos', 'btn-custom', 'btn-vinted', 'btn-vinted-iphones', 'btn-vinted-mandos'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = est.corriendo;
   });
 }
 
@@ -486,6 +491,12 @@ def ejecutar_scripts(objetivo):
         comandos.append(["python3", "bot_mandos.py", "--modo", "barrer"])
     if objetivo in ("custom", "todos"):
         comandos.append(["python3", "bot_custom.py", "--modo", "barrer"])
+    if objetivo == "vinted":
+        comandos.append(["python3", "bot_vinted.py", "--modo", "todo"])
+    if objetivo == "vinted_iphones":
+        comandos.append(["python3", "bot_vinted.py", "--modo", "iphones"])
+    if objetivo == "vinted_mandos":
+        comandos.append(["python3", "bot_vinted.py", "--modo", "mandos"])
 
     salida_total = []
     for cmd in comandos:
@@ -542,7 +553,8 @@ class Handler(BaseHTTPRequestHandler):
             mapa_db = {
                 "mandos": "historial_mandos.db",
                 "custom": "historial_custom.db",
-                "ruta": "historial_ruta.db"
+                "ruta": "historial_ruta.db",
+                "vinted": "historial_vinted.db"
             }
             db_name = mapa_db.get(tipo, "historial.db")
             if os.path.exists(db_name):
@@ -552,7 +564,7 @@ class Handler(BaseHTTPRequestHandler):
                 con.close()
             self.responder_json({"ok": True})
         elif parsed.path == "/api/actualizar":
-            for f in ["bot_action.py", "bot_mandos.py", "bot_custom.py", "bot_ruta.py", "app_visual.py"]:
+            for f in ["bot_action.py", "bot_mandos.py", "bot_custom.py", "bot_ruta.py", "bot_vinted.py", "app_visual.py"]:
                 url_raw = f"https://raw.githubusercontent.com/rafaparrra/radar-wallapop-malaga/main/{f}"
                 subprocess.run(["curl", "-sL", url_raw, "-o", f], check=False)
             ESTADO_EJECUCION["mensaje"] = "Código actualizado desde GitHub."
