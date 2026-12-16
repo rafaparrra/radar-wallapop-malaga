@@ -4,7 +4,7 @@ import math
 import sqlite3
 import requests
 
-NTFY_TOPIC = "chollos_varios_malaga_rafaparrra"
+NTFY_TOPIC = "ruta_wallapop_rafaparrra"
 DB_FILE = "historial_ruta.db"
 
 HEADERS_WALLAPOP = {
