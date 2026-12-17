@@ -7,64 +7,14 @@ import sqlite3
 import time
 import unicodedata
 import requests
+from precios_excel import TABLA_IPHONE, TABLA_IPAD, calcular_tope_compra
 
 TOPIC_IPHONE_VINTED = "iphone_vinted_rafaparrra"
+TOPIC_IPAD_VINTED = "ipad_vinted_rafaparrra"
 TOPIC_MANDO_VINTED = "mando_vinted_rafaparrra"
 TOPIC_VARIOS = "otros_vinted_rafaparrra"
-TOPIC_ORDENES_VARIOS = "radar_logs_rafaparrra"
+TOPIC_LOGS = "radar_logs_rafaparrra"
 DB_FILE = "historial_vinted.db"
-
-DEFAULT_PRECIOS_IPHONE = [
-    {"modelo": "iPhone 17", "capacidad_gb": 256, "precio_venta": 665},
-    {"modelo": "iPhone 17", "capacidad_gb": 512, "precio_venta": 705},
-    {"modelo": "iPhone 17 Pro", "capacidad_gb": 256, "precio_venta": 850},
-    {"modelo": "iPhone 17 Pro", "capacidad_gb": 512, "precio_venta": 890},
-    {"modelo": "iPhone 17 Pro Max", "capacidad_gb": 256, "precio_venta": 920},
-    {"modelo": "iPhone 17 Pro Max", "capacidad_gb": 512, "precio_venta": 965},
-    {"modelo": "iPhone 16", "capacidad_gb": 128, "precio_venta": 450},
-    {"modelo": "iPhone 16", "capacidad_gb": 256, "precio_venta": 520},
-    {"modelo": "iPhone 16", "capacidad_gb": 512, "precio_venta": 570},
-    {"modelo": "iPhone 16 Plus", "capacidad_gb": 128, "precio_venta": 475},
-    {"modelo": "iPhone 16 Plus", "capacidad_gb": 256, "precio_venta": 555},
-    {"modelo": "iPhone 16 Plus", "capacidad_gb": 512, "precio_venta": 600},
-    {"modelo": "iPhone 16 Pro", "capacidad_gb": 128, "precio_venta": 530},
-    {"modelo": "iPhone 16 Pro", "capacidad_gb": 256, "precio_venta": 570},
-    {"modelo": "iPhone 16 Pro", "capacidad_gb": 512, "precio_venta": 640},
-    {"modelo": "iPhone 16 Pro Max", "capacidad_gb": 256, "precio_venta": 670},
-    {"modelo": "iPhone 16 Pro Max", "capacidad_gb": 512, "precio_venta": 710},
-    {"modelo": "iPhone 15", "capacidad_gb": 128, "precio_venta": 340},
-    {"modelo": "iPhone 15", "capacidad_gb": 256, "precio_venta": 390},
-    {"modelo": "iPhone 15", "capacidad_gb": 512, "precio_venta": 430},
-    {"modelo": "iPhone 15 Plus", "capacidad_gb": 128, "precio_venta": 370},
-    {"modelo": "iPhone 15 Plus", "capacidad_gb": 256, "precio_venta": 440},
-    {"modelo": "iPhone 15 Plus", "capacidad_gb": 512, "precio_venta": 465},
-    {"modelo": "iPhone 15 Pro", "capacidad_gb": 128, "precio_venta": 435},
-    {"modelo": "iPhone 15 Pro", "capacidad_gb": 256, "precio_venta": 460},
-    {"modelo": "iPhone 15 Pro", "capacidad_gb": 512, "precio_venta": 500},
-    {"modelo": "iPhone 15 Pro Max", "capacidad_gb": 256, "precio_venta": 510},
-    {"modelo": "iPhone 15 Pro Max", "capacidad_gb": 512, "precio_venta": 570},
-    {"modelo": "iPhone 14 Plus", "capacidad_gb": 128, "precio_venta": 270},
-    {"modelo": "iPhone 14 Plus", "capacidad_gb": 256, "precio_venta": 310},
-    {"modelo": "iPhone 14 Plus", "capacidad_gb": 512, "precio_venta": 345},
-    {"modelo": "iPhone 14 Pro", "capacidad_gb": 128, "precio_venta": 350},
-    {"modelo": "iPhone 14 Pro", "capacidad_gb": 256, "precio_venta": 385},
-    {"modelo": "iPhone 14 Pro", "capacidad_gb": 512, "precio_venta": 420},
-    {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 128, "precio_venta": 375},
-    {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 256, "precio_venta": 420},
-    {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 512, "precio_venta": 455},
-    {"modelo": "iPhone 14", "capacidad_gb": 128, "precio_venta": 245},
-    {"modelo": "iPhone 14", "capacidad_gb": 256, "precio_venta": 285},
-    {"modelo": "iPhone 14", "capacidad_gb": 512, "precio_venta": 320},
-    {"modelo": "iPhone 13", "capacidad_gb": 128, "precio_venta": 185},
-    {"modelo": "iPhone 13", "capacidad_gb": 256, "precio_venta": 220},
-    {"modelo": "iPhone 13", "capacidad_gb": 512, "precio_venta": 250},
-    {"modelo": "iPhone 13 Pro", "capacidad_gb": 128, "precio_venta": 285},
-    {"modelo": "iPhone 13 Pro", "capacidad_gb": 256, "precio_venta": 305},
-    {"modelo": "iPhone 13 Pro", "capacidad_gb": 512, "precio_venta": 330},
-    {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 128, "precio_venta": 305},
-    {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 256, "precio_venta": 330},
-    {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 512, "precio_venta": 350},
-]
 
 HEADERS_BASE = {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
@@ -98,6 +48,9 @@ def init_db():
             fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cols = [row[1] for row in con.execute("PRAGMA table_info(vistos)").fetchall()]
+    if "total_casa" not in cols:
+        con.execute("ALTER TABLE vistos ADD COLUMN total_casa REAL DEFAULT 0")
     con.commit()
     return con
 
@@ -151,11 +104,7 @@ def extraer_precio_numero(val):
 
 def buscar_vinted(sesion, query, max_precio=0):
     url = "https://www.vinted.es/catalog"
-    params = {
-        "search_text": query,
-        "currency": "EUR",
-        "order": "newest_first"
-    }
+    params = {"search_text": query, "currency": "EUR", "order": "newest_first"}
     if max_precio and max_precio > 0:
         params["price_to"] = int(max_precio)
 
@@ -204,7 +153,7 @@ def buscar_vinted(sesion, query, max_precio=0):
         print(f"[Error Vinted Web] {e}")
         return []
 
-def evaluar_iphone_vinted(it, cfg_ip, con, vistos_sesion):
+def evaluar_apple_vinted(it, tabla, cfg, con, vistos_sesion, topic, etiqueta, envio_aprox=12.0, regex_gb=r"(?<!\d)(128|256|512)\s*(?:gb|go|g\b)?", tags="iphone,moneybag"):
     ad_id = str(it.get("id") or "")
     if not ad_id or ad_id in vistos_sesion:
         return False, False
@@ -216,24 +165,26 @@ def evaluar_iphone_vinted(it, cfg_ip, con, vistos_sesion):
     titulo = it.get("title") or ""
     texto = normalizar(titulo)
 
-    blacklist = [normalizar(w) for w in cfg_ip.get("blacklist", [])] + [
+    bl = [normalizar(w) for w in cfg.get("blacklist", [])] + [
         "funda", "coque", "hoesje", "cover", "custodia", "etui",
         "cristal", "protector", "verre", "glass", "screenprotector",
         "caja vacia", "solo caja", "boite vide", "empty box", "doos",
         "carcasa", "cable", "cargador", "chargeur", "oplader",
-        "icloud", "bloqueado", "bloque", "placa", "piezas", "pour pieces", "replica", "clon"
+        "icloud", "bloqueado", "bloque", "placa", "piezas", "pour pieces",
+        "replica", "clon", "apple pencil", "teclado", "clavier", "keyboard"
     ]
-    if any(b and b in texto for b in blacklist):
+    # OJO: No bloqueamos "pantalla rota" / "trasera rota" porque se descuentan con el Excel
+    bl = [w for w in bl if w not in ("roto", "rota", "pantalla rota", "cristal roto", "tapa trasera rota")]
+    if any(b and b in texto for b in bl):
         return True, False
 
-    precios = cfg_ip.get("precios") or DEFAULT_PRECIOS_IPHONE
-    nombres_modelos = sorted({x["modelo"] for x in precios}, key=len, reverse=True)
+    nombres_modelos = sorted({x["modelo"] for x in tabla}, key=len, reverse=True)
     modelo = next((m for m in nombres_modelos if normalizar(m) in texto), None)
     if not modelo:
         return True, False
 
-    filas = [x for x in precios if x["modelo"] == modelo]
-    match_gb = re.search(r"(?<!\d)(128|256|512)\s*(?:gb|go|g\b)?", texto)
+    filas = [x for x in tabla if x["modelo"] == modelo]
+    match_gb = re.search(regex_gb, texto)
     inferido = not match_gb
     gb = int(match_gb.group(1)) if match_gb else min(x["capacidad_gb"] for x in filas)
     fila = next((x for x in filas if x["capacidad_gb"] == gb), None)
@@ -241,40 +192,35 @@ def evaluar_iphone_vinted(it, cfg_ip, con, vistos_sesion):
         return True, False
 
     precio = extraer_precio_numero(it.get("price"))
-    if precio <= 0:
+    if precio <= 0 or precio < 0.45 * fila["precio_venta"]:
         return True, False
 
-    if precio < 0.45 * fila["precio_venta"]:
-        return True, False
-
-    envio_aprox = 12.0
     coste_real = precio + envio_aprox
+    presupuesto_max = float(cfg.get("presupuesto_max", 350.0))
+    margen_min = float(cfg.get("margen_min", 30.0))
 
-    presupuesto_max = float(cfg_ip.get("presupuesto_max", 300.0))
-    margen_min = float(cfg_ip.get("margen_min", 30.0))
+    tope_final, venta_ajustada, defectos = calcular_tope_compra(fila, texto, margen_min)
 
     if presupuesto_max > 0 and coste_real > presupuesto_max:
         return True, False
-
-    beneficio = fila["precio_venta"] - coste_real
-    if beneficio < margen_min:
+    if coste_real > tope_final:
         return True, False
 
+    beneficio = venta_ajustada - coste_real
     url_item = it.get("url") or f"https://www.vinted.es/items/{ad_id}"
-    nota_gb = " [GB no especificados - base]" if inferido else ""
+    nota_gb = " [GB base]" if inferido else ""
+    nota_def = f"\nDesperfectos: {', '.join(defectos)}" if defectos else ""
 
     mensaje = (
-        f"[VINTED] {modelo} {gb} GB{nota_gb}\n"
-        f"Precio anuncio: {precio:.0f} € -> En casa aprox: {coste_real:.0f} € (+{envio_aprox:.0f}€ envío/prot.)\n"
-        f"Venta asegurada: {fila['precio_venta']} €\n"
-        f"BENEFICIO LIMPIO: +{beneficio:.0f} €\n"
+        f"[{etiqueta}] {modelo} {gb} GB{nota_gb}\n"
+        f"Precio anuncio: {precio:.0f} € -> En casa: {coste_real:.0f} € (+{envio_aprox:.0f}€ envío)\n"
+        f"Venta ajustada: {venta_ajustada:.0f} € (Tope compra: {tope_final:.0f} €)\n"
+        f"BENEFICIO LIMPIO: +{beneficio:.0f} €{nota_def}\n"
         f"{url_item}"
     )
-    titulo_push = f"[Vinted] {modelo} (+{beneficio:.0f} EUR)"
-
-    if enviar_ntfy(TOPIC_IPHONE_VINTED, titulo_push, mensaje, url=url_item, prioridad="high", tags="iphone,moneybag"):
+    if enviar_ntfy(topic, f"[{etiqueta}] {modelo} (+{beneficio:.0f} EUR)", mensaje, url=url_item, tags=tags):
         marcar_visto(con, ad_id, titulo, precio, coste_real)
-        print(f"[VINTED IPHONE] {modelo} {gb}GB -> {coste_real:.0f}€ en casa | +{beneficio:.0f}€ limpio")
+        print(f"[{etiqueta}] {modelo} {gb}GB -> {coste_real:.0f}€ | +{beneficio:.0f}€")
         return True, True
     return True, False
 
@@ -283,10 +229,8 @@ def main():
     parser.add_argument("--modo", default="todo")
     args = parser.parse_args()
 
-    cfg_ip = leer_json("config.json", {"presupuesto_max": 300.0, "margen_min": 30.0, "blacklist": [], "precios": DEFAULT_PRECIOS_IPHONE})
-    if not cfg_ip.get("precios"):
-        cfg_ip["precios"] = DEFAULT_PRECIOS_IPHONE
-
+    cfg_ip = leer_json("config.json", {"presupuesto_max": 300.0, "margen_min": 30.0, "blacklist": []})
+    cfg_pd = leer_json("config_ipad.json", {"presupuesto_max": 350.0, "margen_min": 30.0, "blacklist": []})
     cfg_md = leer_json("config_mandos.json", {"presupuesto_max": 30, "solo_drift": True, "blacklist": []})
     cfg_cu = leer_json("config_custom.json", {"blacklist_global": [], "busquedas": []})
 
@@ -297,34 +241,38 @@ def main():
     enviados = 0
     vistos_sesion = set()
 
-    # 1. IPHONES -> canal TOPIC_IPHONE_VINTED
+    # 1. IPHONES VINTED (con Excel + descuentos)
     if args.modo in ("iphones", "todo"):
-        presupuesto_max = float(cfg_ip.get("presupuesto_max", 300.0))
-        margen_min = float(cfg_ip.get("margen_min", 30.0))
-        precios = cfg_ip["precios"]
-
-        if presupuesto_max > 0:
-            modelos_posibles = {
-                x["modelo"] for x in precios
-                if (x["precio_venta"] - margen_min) <= presupuesto_max or x["precio_venta"] <= presupuesto_max + 150
-            }
-            busquedas_ip = sorted({m.split()[0] + " " + m.split()[1] for m in modelos_posibles if len(m.split()) >= 2}, reverse=True)
-        else:
-            busquedas_ip = sorted({m["modelo"].split()[0] + " " + m["modelo"].split()[1] for m in precios if len(m["modelo"].split()) >= 2}, reverse=True)
-
+        presu = float(cfg_ip.get("presupuesto_max", 300.0))
+        margen = float(cfg_ip.get("margen_min", 30.0))
+        modelos_posibles = {
+            x["modelo"] for x in TABLA_IPHONE
+            if (x["precio_venta"] - margen) <= presu or x["precio_venta"] <= presu + 150
+        }
+        busquedas_ip = sorted({m.split()[0] + " " + m.split()[1] for m in modelos_posibles if len(m.split()) >= 2}, reverse=True)
         for q in busquedas_ip:
-            items = buscar_vinted(sesion, q, max_precio=int(presupuesto_max) if presupuesto_max > 0 else 0)
-            for it in items:
-                rev, env = evaluar_iphone_vinted(it, cfg_ip, con, vistos_sesion)
-                if rev:
-                    revisados += 1
-                if env:
-                    enviados += 1
+            for it in buscar_vinted(sesion, q, max_precio=int(presu) if presu > 0 else 0):
+                rev, env = evaluar_apple_vinted(it, TABLA_IPHONE, cfg_ip, con, vistos_sesion, TOPIC_IPHONE_VINTED, "Vinted iPhone")
+                if rev: revisados += 1
+                if env: enviados += 1
             time.sleep(random.uniform(1.5, 2.6))
 
-    # 2. MANDOS PS5 -> canal TOPIC_MANDO_VINTED y OTROS -> TOPIC_VARIOS
-    tareas_varios = []
+    # 2. IPADS VINTED (con Excel)
+    if args.modo in ("ipads", "todo"):
+        presu_pd = float(cfg_pd.get("presupuesto_max", 350.0))
+        for q in ["ipad air 5", "ipad 10"]:
+            for it in buscar_vinted(sesion, q, max_precio=int(presu_pd) if presu_pd > 0 else 0):
+                rev, env = evaluar_apple_vinted(
+                    it, TABLA_IPAD, cfg_pd, con, vistos_sesion,
+                    TOPIC_IPAD_VINTED, "Vinted iPad",
+                    envio_aprox=10.0, regex_gb=r"(?<!\d)(64|128|256)\s*(?:gb|go|g\b)?", tags="tablet,moneybag"
+                )
+                if rev: revisados += 1
+                if env: enviados += 1
+            time.sleep(random.uniform(1.5, 2.6))
 
+    # 3. MANDOS PS5 & OTROS
+    tareas_varios = []
     if args.modo in ("mandos", "todo"):
         tope_md = float(cfg_md.get("presupuesto_max", 30))
         solo_drift = cfg_md.get("solo_drift", True)
@@ -338,24 +286,13 @@ def main():
             "piece detachee", "pieces detachees", "repuesto", "recambio", "rechange",
             "sin drift", "no drift", "sans drift", "senza drift", "geen drift", "ningun drift"
         ]
-        # Incluye fallos reales en ES / FR / IT / NL además de drift
         palabras_fallo = [
             "drift", "deriva", "stick", "joystick", "analogico", "r3", "l3", "se mueve",
             "hs", "hors service", "defectueux", "defectueuse", "panne", "en panne",
             "abime", "casse", "pour pieces", "para piezas", "averiado", "fallo",
             "non funzionante", "guasto", "difettoso", "kapot", "defect"
         ]
-
-        busquedas_mandos = [
-            "dualsense drift",
-            "dualsense hs",
-            "manette ps5 hs",
-            "manette ps5 drift",
-            "mando ps5 drift",
-            "mando ps5 averiado"
-        ]
-
-        for q in busquedas_mandos:
+        for q in ["dualsense drift", "dualsense hs", "manette ps5 hs", "manette ps5 drift", "mando ps5 drift"]:
             tareas_varios.append({
                 "cat": "Mando PS5 Vinted",
                 "topic": TOPIC_MANDO_VINTED,
@@ -363,14 +300,13 @@ def main():
                 "query": q,
                 "tope": tope_md,
                 "extra_envio": 6.0,
-                "min_precio": 8.0,  # evita repuestos sueltos de 2-5 €
+                "min_precio": 8.0,
                 "req": ["dualsense", "ps5", "playstation 5"],
                 "req_any": True,
                 "exigir_drift": solo_drift,
                 "palabras_drift": palabras_fallo,
                 "bl": bl_md
             })
-
 
     if args.modo in ("custom", "todo"):
         bl_gl = [normalizar(w) for w in cfg_cu.get("blacklist_global", [])]
@@ -395,69 +331,43 @@ def main():
         q = t["query"].strip()
         if not q:
             continue
-        items = buscar_vinted(sesion, q, max_precio=t["tope"])
-        for it in items:
+        for it in buscar_vinted(sesion, q, max_precio=t["tope"]):
             item_id = str(it.get("id", ""))
             if not item_id or item_id in vistos_sesion:
                 continue
             vistos_sesion.add(item_id)
             revisados += 1
-
             if ya_visto(con, item_id):
                 continue
-
             titulo = it.get("title", "") or ""
             texto = normalizar(titulo)
-
             if any(b and b in texto for b in t["bl"]):
                 continue
-
-            if t.get("exigir_drift"):
-                if not any(pd in texto for pd in t.get("palabras_drift", [])):
-                    continue
-
+            if t.get("exigir_drift") and not any(pd in texto for pd in t.get("palabras_drift", [])):
+                continue
             reqs = t.get("req", [])
             if reqs:
                 if t.get("req_any"):
-                    if not any(r in texto for r in reqs):
-                        continue
+                    if not any(r in texto for r in reqs): continue
                 else:
-                    if not all(r in texto for r in reqs):
-                        continue
-
+                    if not all(r in texto for r in reqs): continue
             precio = extraer_precio_numero(it.get("price"))
             if precio <= 0 or precio < t["min_precio"]:
                 continue
-
             total_casa = precio + t["extra_envio"]
             if total_casa > t["tope"]:
                 continue
-
             url_item = it.get("url") or f"https://www.vinted.es/items/{item_id}"
             txt_precio = f"{precio:.0f}€ -> En casa aprox: {total_casa:.0f}€ (tope {t['tope']:.0f}€)"
-
             marcar_visto(con, item_id, titulo, precio, total_casa)
-            cuerpo = (
-                f"Categoría: {t['cat']}\n"
-                f"{txt_precio}\n"
-                f"{url_item}"
-            )
-            enviar_ntfy(
-                t["topic"],
-                f"[Vinted] {total_casa:.0f}€: {titulo[:42]}",
-                cuerpo,
-                url=url_item,
-                prioridad="high",
-                tags=t["tags"]
-            )
+            enviar_ntfy(t["topic"], f"[Vinted] {total_casa:.0f}€: {titulo[:42]}", f"{t['cat']}\n{txt_precio}\n{url_item}", url=url_item, tags=t["tags"])
             enviados += 1
             print(f"[VINTED] {t['cat']}: {titulo} -> {txt_precio}")
-
         time.sleep(random.uniform(1.5, 2.6))
 
     resumen = f"Vinted ({args.modo}): {revisados} revisados | {enviados} chollos enviados."
     print(resumen)
-    enviar_ntfy(TOPIC_ORDENES_VARIOS, "Resumen Vinted", resumen, prioridad="low", tags="white_check_mark")
+    enviar_ntfy(TOPIC_LOGS, "Resumen Vinted", resumen, prioridad="low", tags="white_check_mark")
     con.close()
 
 if __name__ == "__main__":
