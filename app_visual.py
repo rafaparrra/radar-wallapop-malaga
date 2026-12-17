@@ -248,6 +248,7 @@ HTML_APP = """<!DOCTYPE html>
   <div class="tab" onclick="verTab('ruta', this)">De Ruta</div>
   <div class="tab" onclick="verTab('mandos', this)">Mandos PS5</div>
   <div class="tab" onclick="verTab('iphones', this)">iPhones</div>
+  <div class="tab" onclick="verTab('ipads', this)">iPads</div>
   <div class="tab" onclick="verTab('custom', this)">Otros</div>
 </div>
 
@@ -256,13 +257,15 @@ HTML_APP = """<!DOCTYPE html>
   <div class="card">
     <h2>Lanzar búsqueda en vivo (Base Málaga)</h2>
     <div class="grid-btns">
-      <button class="btn btn-venom btn-full" id="btn-todos" onclick="lanzar('todos')">Escanear TODO (iPhones + Mandos + Otros)</button>
+      <button class="btn btn-venom btn-full" id="btn-todos" onclick="lanzar('todos')">Escanear TODO Wallapop</button>
       <button class="btn btn-sec" id="btn-iphones" onclick="lanzar('iphones')">Solo iPhones</button>
+      <button class="btn btn-sec" id="btn-ipads" onclick="lanzar('ipads')">Solo iPads</button>
       <button class="btn btn-sec" id="btn-mandos" onclick="lanzar('mandos')">Solo Mandos PS5</button>
-      <button class="btn btn-sec btn-full" id="btn-custom" onclick="lanzar('custom')">Solo Otros Chollos</button>
+      <button class="btn btn-sec" id="btn-custom" onclick="lanzar('custom')">Solo Otros</button>
       <button class="btn btn-primary btn-full" id="btn-vinted" onclick="lanzar('vinted')">Vinted Europa (Todo)</button>
       <button class="btn btn-sec" id="btn-vinted-iphones" onclick="lanzar('vinted_iphones')">Vinted iPhones</button>
-      <button class="btn btn-sec" id="btn-vinted-mandos" onclick="lanzar('vinted_mandos')">Vinted Mandos PS5</button>
+      <button class="btn btn-sec" id="btn-vinted-ipads" onclick="lanzar('vinted_ipads')">Vinted iPads</button>
+      <button class="btn btn-sec btn-full" id="btn-vinted-mandos" onclick="lanzar('vinted_mandos')">Vinted Mandos PS5</button>
     </div>
     <div class="status-box" id="estado-txt">Cargando estado...</div>
   </div>
@@ -276,10 +279,11 @@ HTML_APP = """<!DOCTYPE html>
     <h2>Mantenimiento y GitHub</h2>
     <div class="grid-btns">
       <button class="btn btn-sec" onclick="limpiarVistos('iphones')">Limpiar iPhones</button>
+      <button class="btn btn-sec" onclick="limpiarVistos('ipads')">Limpiar iPads</button>
       <button class="btn btn-sec" onclick="limpiarVistos('mandos')">Limpiar Mandos</button>
       <button class="btn btn-sec" onclick="limpiarVistos('custom')">Limpiar Otros</button>
       <button class="btn btn-sec" onclick="limpiarVistos('ruta')">Limpiar Ruta</button>
-      <button class="btn btn-sec btn-full" onclick="limpiarVistos('vinted')">Limpiar historial Vinted</button>
+      <button class="btn btn-sec" onclick="limpiarVistos('vinted')">Limpiar Vinted</button>
       <button class="btn btn-primary btn-full" onclick="actualizarRepo()">Actualizar bots desde GitHub</button>
     </div>
   </div>
@@ -304,15 +308,16 @@ HTML_APP = """<!DOCTYPE html>
       <input type="text" id="r-keywords" placeholder="Búsquedas libres (solo para botón Todo / Libre)">
     </div>
     <div class="grid-btns">
-      <button class="btn btn-primary" id="btn-ruta-iphones" onclick="escanearRuta('iphones')">Solo iPhones en zona</button>
-      <button class="btn btn-sec" id="btn-ruta-todo" onclick="escanearRuta('todo')">Todo / Búsqueda libre</button>
+      <button class="btn btn-primary" id="btn-ruta-iphones" onclick="escanearRuta('iphones')">iPhones rentables en zona</button>
+      <button class="btn btn-sec" id="btn-ruta-ipads" onclick="escanearRuta('ipads')">iPads rentables en zona</button>
+      <button class="btn btn-sec btn-full" id="btn-ruta-todo" onclick="escanearRuta('todo')">Todo / Búsqueda libre</button>
     </div>
     <div class="status-box" id="r-estado" style="display:none;"></div>
   </div>
 
   <div class="card">
     <h2>Chollos encontrados en la zona</h2>
-    <div id="r-resultados"><div class="regla-meta">Introduce una ciudad y elige Solo iPhones en zona o Todo / Búsqueda libre.</div></div>
+    <div id="r-resultados"><div class="regla-meta">Los chollos nuevos se envían a ntfy (ruta_wallapop_rafaparrra) y también aparecen aquí.</div></div>
   </div>
 </div>
 
@@ -325,7 +330,7 @@ HTML_APP = """<!DOCTYPE html>
       <input type="number" id="m-presupuesto" step="1">
     </div>
     <div class="row">
-      <label>Exigir fallo de drift / joystick</label>
+      <label>Exigir fallo de drift / avería</label>
       <label class="switch">
         <input type="checkbox" id="m-drift">
         <span class="slider"></span>
@@ -347,7 +352,7 @@ HTML_APP = """<!DOCTYPE html>
 <!-- TAB 4: IPHONES -->
 <div id="tab-iphones" class="section">
   <div class="card">
-    <h2>Filtros iPhones Málaga</h2>
+    <h2>Filtros iPhones (Excel + Desperfectos)</h2>
     <div class="row">
       <label>Presupuesto máximo en casa (€)</label>
       <input type="number" id="i-presupuesto" step="10">
@@ -369,12 +374,37 @@ HTML_APP = """<!DOCTYPE html>
   </div>
 </div>
 
-<!-- TAB 5: OTROS CHOLLOS -->
+<!-- TAB 5: IPADS -->
+<div id="tab-ipads" class="section">
+  <div class="card">
+    <h2>Filtros iPads (Air 5 · iPad 10)</h2>
+    <div class="row">
+      <label>Presupuesto máximo en casa (€)</label>
+      <input type="number" id="p-presupuesto" step="10">
+    </div>
+    <div class="row">
+      <label>Beneficio limpio mínimo (€)</label>
+      <input type="number" id="p-margen" step="5">
+    </div>
+    <button class="btn btn-primary" onclick="guardarIpads()">Guardar cambios iPads</button>
+  </div>
+
+  <div class="card">
+    <h2>Lista negra iPads</h2>
+    <div class="row">
+      <input type="text" id="p-nueva-bl" placeholder="Ej: cellular, rayado...">
+      <button class="btn btn-sec" style="width:auto;" onclick="addTag('ipads')">Añadir</button>
+    </div>
+    <div class="tags" id="p-tags"></div>
+  </div>
+</div>
+
+<!-- TAB 6: OTROS CHOLLOS -->
 <div id="tab-custom" class="section">
   <div class="card">
     <h2>Añadir nuevo producto a cazar</h2>
     <div class="row"><input type="text" id="c-nombre" placeholder="Nombre (ej: Apple Watch S9)"></div>
-    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda Wallapop (ej: apple watch series 9)"></div>
+    <div class="row"><input type="text" id="c-query" placeholder="Búsqueda (ej: apple watch series 9)"></div>
     <div class="row">
       <label>Tope puesto en casa (€)</label>
       <input type="number" id="c-tope" value="150" step="5">
@@ -392,6 +422,7 @@ HTML_APP = """<!DOCTYPE html>
 
 <script>
 let cfgIphones = {};
+let cfgIpads = {};
 let cfgMandos = {};
 let cfgCustom = { blacklist_global: [], busquedas: [] };
 
@@ -406,6 +437,7 @@ async function cargarDatos() {
   const r = await fetch('/api/datos');
   const d = await r.json();
   cfgIphones = d.iphones;
+  cfgIpads = d.ipads;
   cfgMandos = d.mandos;
   cfgCustom = d.custom;
 
@@ -416,6 +448,10 @@ async function cargarDatos() {
   document.getElementById('i-presupuesto').value = cfgIphones.presupuesto_max || 300;
   document.getElementById('i-margen').value = cfgIphones.margen_min || 30;
   renderTags('i-tags', cfgIphones.blacklist || [], 'iphones');
+
+  document.getElementById('p-presupuesto').value = cfgIpads.presupuesto_max || 350;
+  document.getElementById('p-margen').value = cfgIpads.margen_min || 30;
+  renderTags('p-tags', cfgIpads.blacklist || [], 'ipads');
 
   renderCustom();
   actualizarEstado(d.estado);
@@ -466,17 +502,14 @@ async function escanearRuta(modo) {
 
   if (!zona) { alert('Escribe una ciudad o zona'); return; }
 
-  const btnIp = document.getElementById('btn-ruta-iphones');
-  const btnTd = document.getElementById('btn-ruta-todo');
+  const btns = ['btn-ruta-iphones', 'btn-ruta-ipads', 'btn-ruta-todo'];
+  btns.forEach(id => document.getElementById(id).disabled = true);
+
   const est = document.getElementById('r-estado');
   const cont = document.getElementById('r-resultados');
-
-  btnIp.disabled = true;
-  btnTd.disabled = true;
   est.style.display = 'block';
-  const etiqueta = modo === 'iphones' ? 'solo iPhones' : 'búsqueda libre';
-  est.innerText = `Ubicando "${zona}" y buscando (${etiqueta}) en ${radio} km...`;
-  cont.innerHTML = '<div class="regla-meta">Escaneando Wallapop en vivo...</div>';
+  est.innerText = `Ubicando "${zona}" y buscando (${modo}) en ${radio} km...`;
+  cont.innerHTML = '<div class="regla-meta">Escaneando Wallapop y enviando chollos a ntfy...</div>';
 
   try {
     const r = await fetch('/api/ruta', {
@@ -488,26 +521,26 @@ async function escanearRuta(modo) {
     if (d.error) {
       est.innerText = 'Error: ' + d.error;
       cont.innerHTML = '';
-      btnIp.disabled = false;
-      btnTd.disabled = false;
+      btns.forEach(id => document.getElementById(id).disabled = false);
       return;
     }
 
-    est.innerText = `📍 ${d.zona_resuelta} · ${d.total} anuncios encontrados (≤ ${radio} km)`;
+    est.innerText = `📍 ${d.zona_resuelta} · ${d.total} chollos (${d.enviados_ntfy || 0} enviados a ntfy)`;
     cont.innerHTML = '';
     if (!d.items || !d.items.length) {
-      cont.innerHTML = '<div class="regla-meta">No hay anuncios dentro de ese radio y presupuesto ahora mismo.</div>';
+      cont.innerHTML = '<div class="regla-meta">No hay chollos que cumplan los filtros en esa zona ahora mismo.</div>';
     } else {
       d.items.forEach(it => {
         const div = document.createElement('div');
         div.className = 'regla-item';
+        const benTxt = (it.beneficio !== null && it.beneficio !== undefined) ? ` · <span style="color:#ff6b77;">+${it.beneficio}€ limpio</span>` : '';
         div.innerHTML = `
           <div class="regla-top">
-            <span class="regla-title">${it.titulo} — ${it.precio}€</span>
+            <span class="regla-title">${it.titulo} — ${it.precio}€${benTxt}</span>
             ${it.nuevo ? '<span class="badge-nuevo">NUEVO</span>' : ''}
           </div>
           <div class="regla-meta" style="margin-bottom:8px;">
-            📍 ${it.ciudad} · A <b>${it.dist} km</b> del punto indicado
+            📍 ${it.ciudad} · A <b>${it.dist} km</b>
           </div>
           <a class="btn btn-sec" href="${it.link}" target="_blank">Abrir en Wallapop</a>
         `;
@@ -517,8 +550,7 @@ async function escanearRuta(modo) {
   } catch (e) {
     est.innerText = 'Error de conexión al escanear ruta.';
   }
-  btnIp.disabled = false;
-  btnTd.disabled = false;
+  btns.forEach(id => document.getElementById(id).disabled = false);
 }
 
 async function addReglaCustom() {
@@ -548,10 +580,11 @@ async function delReglaCustom(idx) {
 }
 
 async function addTag(tipo) {
-  const inp = document.getElementById(tipo === 'mandos' ? 'm-nueva-bl' : 'i-nueva-bl');
+  const mapInp = { mandos: 'm-nueva-bl', iphones: 'i-nueva-bl', ipads: 'p-nueva-bl' };
+  const inp = document.getElementById(mapInp[tipo]);
   const val = inp.value.trim().toLowerCase();
   if (!val) return;
-  const cfg = tipo === 'mandos' ? cfgMandos : cfgIphones;
+  const cfg = tipo === 'mandos' ? cfgMandos : (tipo === 'ipads' ? cfgIpads : cfgIphones);
   if (!cfg.blacklist.includes(val)) cfg.blacklist.push(val);
   inp.value = '';
   await guardarCfg(tipo, cfg);
@@ -559,7 +592,7 @@ async function addTag(tipo) {
 }
 
 async function delTag(tipo, palabra) {
-  const cfg = tipo === 'mandos' ? cfgMandos : cfgIphones;
+  const cfg = tipo === 'mandos' ? cfgMandos : (tipo === 'ipads' ? cfgIpads : cfgIphones);
   cfg.blacklist = cfg.blacklist.filter(x => x !== palabra);
   await guardarCfg(tipo, cfg);
   cargarDatos();
@@ -577,6 +610,13 @@ async function guardarIphones() {
   cfgIphones.margen_min = parseFloat(document.getElementById('i-margen').value) || 30;
   await guardarCfg('iphones', cfgIphones);
   alert('Configuración de iPhones guardada');
+}
+
+async function guardarIpads() {
+  cfgIpads.presupuesto_max = parseFloat(document.getElementById('p-presupuesto').value) || 350;
+  cfgIpads.margen_min = parseFloat(document.getElementById('p-margen').value) || 30;
+  await guardarCfg('ipads', cfgIpads);
+  alert('Configuración de iPads guardada');
 }
 
 async function guardarCfg(tipo, cfg) {
@@ -605,7 +645,7 @@ async function actualizarRepo() {
 function actualizarEstado(est) {
   document.getElementById('estado-txt').innerText = est.mensaje;
   document.getElementById('log-txt').innerText = est.ultimo_log || 'Sin ejecuciones recientes.';
-  ['btn-todos', 'btn-iphones', 'btn-mandos', 'btn-custom', 'btn-vinted', 'btn-vinted-iphones', 'btn-vinted-mandos'].forEach(id => {
+  ['btn-todos', 'btn-iphones', 'btn-ipads', 'btn-mandos', 'btn-custom', 'btn-vinted', 'btn-vinted-iphones', 'btn-vinted-ipads', 'btn-vinted-mandos'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.disabled = est.corriendo;
   });
@@ -645,6 +685,8 @@ def ejecutar_scripts(objetivo):
     comandos = []
     if objetivo in ("iphones", "todos"):
         comandos.append(["python3", "bot_action.py", "--modo", "barrer"])
+    if objetivo in ("ipads", "todos"):
+        comandos.append(["python3", "bot_ipad.py", "--modo", "barrer"])
     if objetivo in ("mandos", "todos"):
         comandos.append(["python3", "bot_mandos.py", "--modo", "barrer"])
     if objetivo in ("custom", "todos"):
@@ -653,6 +695,8 @@ def ejecutar_scripts(objetivo):
         comandos.append(["python3", "bot_vinted.py", "--modo", "todo"])
     if objetivo == "vinted_iphones":
         comandos.append(["python3", "bot_vinted.py", "--modo", "iphones"])
+    if objetivo == "vinted_ipads":
+        comandos.append(["python3", "bot_vinted.py", "--modo", "ipads"])
     if objetivo == "vinted_mandos":
         comandos.append(["python3", "bot_vinted.py", "--modo", "mandos"])
 
@@ -695,6 +739,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/datos":
             self.responder_json({
                 "iphones": leer_json("config.json", {"presupuesto_max": 300, "margen_min": 30, "blacklist": []}),
+                "ipads": leer_json("config_ipad.json", {"presupuesto_max": 350, "margen_min": 30, "blacklist": []}),
                 "mandos": leer_json("config_mandos.json", {"presupuesto_max": 30, "solo_drift": True, "blacklist": []}),
                 "custom": leer_json("config_custom.json", {"blacklist_global": [], "busquedas": []}),
                 "estado": ESTADO_EJECUCION
@@ -709,6 +754,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/limpiar":
             tipo = qs.get("tipo", [""])[0]
             mapa_db = {
+                "ipads": "historial_ipad.db",
                 "mandos": "historial_mandos.db",
                 "custom": "historial_custom.db",
                 "ruta": "historial_ruta.db",
@@ -722,8 +768,19 @@ class Handler(BaseHTTPRequestHandler):
                 con.close()
             self.responder_json({"ok": True})
         elif parsed.path == "/api/actualizar":
-            for f in ["bot_action.py", "bot_mandos.py", "bot_custom.py", "bot_ruta.py", "bot_vinted.py", "app_visual.py"]:
-                url_raw = f"https://raw.githubusercontent.com/rafaparrra/radar-wallapop-malaga/main/{f}"
+            archivos = [
+                "precios_excel.py",
+                "bot_action.py",
+                "bot_ipad.py",
+                "bot_mandos.py",
+                "bot_custom.py",
+                "bot_ruta.py",
+                "bot_vinted.py",
+                "app_visual.py"
+            ]
+            ts = int(time.time())
+            for f in archivos:
+                url_raw = f"https://raw.githubusercontent.com/rafaparrra/radar-wallapop-malaga/main/{f}?t={ts}"
                 subprocess.run(["curl", "-sL", url_raw, "-o", f], check=False)
             ESTADO_EJECUCION["mensaje"] = "Código actualizado desde GitHub."
             self.responder_json({"ok": True})
@@ -739,7 +796,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/guardar":
             tipo = qs.get("tipo", [""])[0]
-            mapa_cfg = {"mandos": "config_mandos.json", "custom": "config_custom.json"}
+            mapa_cfg = {
+                "mandos": "config_mandos.json",
+                "ipads": "config_ipad.json",
+                "custom": "config_custom.json"
+            }
             archivo = mapa_cfg.get(tipo, "config.json")
             escribir_json(archivo, data)
             self.responder_json({"ok": True})
@@ -751,7 +812,7 @@ class Handler(BaseHTTPRequestHandler):
                     radio_km=float(data.get("radio", 12)),
                     max_precio=float(data.get("presupuesto", 0)),
                     keywords_str=data.get("keywords", ""),
-                    modo=data.get("modo", "todo"),
+                    modo=data.get("modo", "iphones"),
                     notificar=True
                 )
                 self.responder_json(res)
