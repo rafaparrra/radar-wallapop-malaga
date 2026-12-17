@@ -5,9 +5,16 @@ import os
 import random
 import re
 import sqlite3
+import sys
 import time
 import unicodedata
 import requests
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+os.chdir(BASE_DIR)
+
 from precios_excel import TABLA_IPHONE, calcular_tope_compra
 
 CONFIG_FILE = "config.json"
@@ -15,6 +22,13 @@ DB_FILE = "historial.db"
 STATE_FILE = "ntfy_state.json"
 LAT_BASE = 36.6918
 LON_BASE = -4.4535
+
+ZONAS_EXCLUIDAS = [
+    "canarias", "las palmas", "tenerife", "gran canaria", "lanzarote",
+    "fuerteventura", "la palma", "la gomera", "el hierro",
+    "baleares", "illes balears", "mallorca", "menorca", "ibiza", "formentera",
+    "ceuta", "melilla"
+]
 
 DEFAULT_CONFIG = {
     "ntfy_topic": "iphone_wallapop_rafaparrra",
@@ -64,6 +78,13 @@ def limpiar(texto):
     t = unicodedata.normalize("NFD", str(texto).lower())
     return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
+def es_zona_excluida(item):
+    loc = item.get("location") or {}
+    ciudad = loc.get("city") or ""
+    region = loc.get("region") or ""
+    ubicacion_norm = limpiar(f"{ciudad} {region}")
+    return any(z in ubicacion_norm for z in ZONAS_EXCLUIDAS)
+
 def distancia_parque(lat, lon):
     r = 6371
     p1, p2 = math.radians(LAT_BASE), math.radians(float(lat))
@@ -88,7 +109,7 @@ def obtener_distancia_item(item):
 def permite_envio(item):
     ship = item.get("shipping")
     if isinstance(ship, dict):
-        return bool(ship.get("user_allows_shipping")) and bool(ship.get("item_is_shippable", True))
+        return ship.get("user_allows_shipping") is True and ship.get("item_is_shippable") is True
     return False
 
 def enviar_ntfy(topic, mensaje, titulo_push="Alerta Wallapop", url_anuncio=None, priority="high", tags="iphone,moneybag"):
@@ -271,6 +292,9 @@ def buscar_wallapop(query, order_by="newest", min_price=None, max_price=None):
 def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
     ad_id = str(item.get("id") or item.get("web_slug") or "")
     if not ad_id or db.execute("SELECT 1 FROM vistos WHERE id=?", (ad_id,)).fetchone():
+        return False
+
+    if es_zona_excluida(item):
         return False
 
     titulo = item.get("title") or ""
