@@ -8,6 +8,7 @@ import sqlite3
 import time
 import unicodedata
 import requests
+from precios_excel import TABLA_IPHONE, calcular_tope_compra
 
 CONFIG_FILE = "config.json"
 DB_FILE = "historial.db"
@@ -21,63 +22,12 @@ DEFAULT_CONFIG = {
     "presupuesto_max": 300.0,
     "margen_min": 30.0,
     "blacklist": [
-        "roto", "rota", "pantalla rota", "cristal roto", "icloud", "bloqueado",
-        "para piezas", "despiece", "no enciende", "con fallo", "tiene fallo",
-        "funda ", "carcasa ", "caja vacia", "solo caja", "protector ",
-        "replica", "clon", "pieza desconocida", "sustitucion",
-        "face id no", "true tone no", "tapa trasera rota", "chasis doblado"
+        "icloud", "bloqueado", "para piezas", "despiece", "no enciende",
+        "con fallo", "tiene fallo", "funda ", "carcasa ", "caja vacia",
+        "solo caja", "protector ", "replica", "clon", "pieza desconocida",
+        "sustitucion", "face id no", "true tone no", "chasis doblado"
     ],
-    "precios": [
-        {"modelo": "iPhone 17", "capacidad_gb": 256, "precio_venta": 665},
-        {"modelo": "iPhone 17", "capacidad_gb": 512, "precio_venta": 705},
-        {"modelo": "iPhone 17 Pro", "capacidad_gb": 256, "precio_venta": 850},
-        {"modelo": "iPhone 17 Pro", "capacidad_gb": 512, "precio_venta": 890},
-        {"modelo": "iPhone 17 Pro Max", "capacidad_gb": 256, "precio_venta": 920},
-        {"modelo": "iPhone 17 Pro Max", "capacidad_gb": 512, "precio_venta": 965},
-        {"modelo": "iPhone 16", "capacidad_gb": 128, "precio_venta": 450},
-        {"modelo": "iPhone 16", "capacidad_gb": 256, "precio_venta": 520},
-        {"modelo": "iPhone 16", "capacidad_gb": 512, "precio_venta": 570},
-        {"modelo": "iPhone 16 Plus", "capacidad_gb": 128, "precio_venta": 475},
-        {"modelo": "iPhone 16 Plus", "capacidad_gb": 256, "precio_venta": 555},
-        {"modelo": "iPhone 16 Plus", "capacidad_gb": 512, "precio_venta": 600},
-        {"modelo": "iPhone 16 Pro", "capacidad_gb": 128, "precio_venta": 530},
-        {"modelo": "iPhone 16 Pro", "capacidad_gb": 256, "precio_venta": 570},
-        {"modelo": "iPhone 16 Pro", "capacidad_gb": 512, "precio_venta": 640},
-        {"modelo": "iPhone 16 Pro Max", "capacidad_gb": 256, "precio_venta": 670},
-        {"modelo": "iPhone 16 Pro Max", "capacidad_gb": 512, "precio_venta": 710},
-        {"modelo": "iPhone 15", "capacidad_gb": 128, "precio_venta": 340},
-        {"modelo": "iPhone 15", "capacidad_gb": 256, "precio_venta": 390},
-        {"modelo": "iPhone 15", "capacidad_gb": 512, "precio_venta": 430},
-        {"modelo": "iPhone 15 Plus", "capacidad_gb": 128, "precio_venta": 370},
-        {"modelo": "iPhone 15 Plus", "capacidad_gb": 256, "precio_venta": 440},
-        {"modelo": "iPhone 15 Plus", "capacidad_gb": 512, "precio_venta": 465},
-        {"modelo": "iPhone 15 Pro", "capacidad_gb": 128, "precio_venta": 435},
-        {"modelo": "iPhone 15 Pro", "capacidad_gb": 256, "precio_venta": 460},
-        {"modelo": "iPhone 15 Pro", "capacidad_gb": 512, "precio_venta": 500},
-        {"modelo": "iPhone 15 Pro Max", "capacidad_gb": 256, "precio_venta": 510},
-        {"modelo": "iPhone 15 Pro Max", "capacidad_gb": 512, "precio_venta": 570},
-        {"modelo": "iPhone 14 Plus", "capacidad_gb": 128, "precio_venta": 270},
-        {"modelo": "iPhone 14 Plus", "capacidad_gb": 256, "precio_venta": 310},
-        {"modelo": "iPhone 14 Plus", "capacidad_gb": 512, "precio_venta": 345},
-        {"modelo": "iPhone 14 Pro", "capacidad_gb": 128, "precio_venta": 350},
-        {"modelo": "iPhone 14 Pro", "capacidad_gb": 256, "precio_venta": 385},
-        {"modelo": "iPhone 14 Pro", "capacidad_gb": 512, "precio_venta": 420},
-        {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 128, "precio_venta": 375},
-        {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 256, "precio_venta": 420},
-        {"modelo": "iPhone 14 Pro Max", "capacidad_gb": 512, "precio_venta": 455},
-        {"modelo": "iPhone 14", "capacidad_gb": 128, "precio_venta": 245},
-        {"modelo": "iPhone 14", "capacidad_gb": 256, "precio_venta": 285},
-        {"modelo": "iPhone 14", "capacidad_gb": 512, "precio_venta": 320},
-        {"modelo": "iPhone 13", "capacidad_gb": 128, "precio_venta": 185},
-        {"modelo": "iPhone 13", "capacidad_gb": 256, "precio_venta": 220},
-        {"modelo": "iPhone 13", "capacidad_gb": 512, "precio_venta": 250},
-        {"modelo": "iPhone 13 Pro", "capacidad_gb": 128, "precio_venta": 285},
-        {"modelo": "iPhone 13 Pro", "capacidad_gb": 256, "precio_venta": 305},
-        {"modelo": "iPhone 13 Pro", "capacidad_gb": 512, "precio_venta": 330},
-        {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 128, "precio_venta": 305},
-        {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 256, "precio_venta": 330},
-        {"modelo": "iPhone 13 Pro Max", "capacidad_gb": 512, "precio_venta": 350},
-    ]
+    "precios": TABLA_IPHONE
 }
 
 CHULETA_COMANDOS = (
@@ -100,7 +50,7 @@ def cargar_config():
         with open(CONFIG_FILE, "r", encoding="utf-8") as f:
             cfg = json.load(f)
             for k, v in DEFAULT_CONFIG.items():
-                if k not in cfg:
+                if k not in cfg or (k == "precios" and not cfg[k]):
                     cfg[k] = v
             return cfg
     except Exception:
@@ -157,7 +107,7 @@ def enviar_ntfy(topic, mensaje, titulo_push="Alerta Wallapop", url_anuncio=None,
         return False
 
 def procesar_comandos_pendientes(cfg, db):
-    topic = cfg.get("ntfy_cmd_topic", "ordenes_iphone_rafaparrra")
+    topic = cfg.get("ntfy_cmd_topic", "radar_logs_rafaparrra")
     ultimo_ts = 0
     if os.path.exists(STATE_FILE):
         try:
@@ -274,11 +224,11 @@ def procesar_comandos_pendientes(cfg, db):
     return hubo_cambios
 
 def obtener_busquedas(cfg, presupuesto_max, margen_min):
-    precios = cfg.get("precios", [])
+    precios = cfg.get("precios") or TABLA_IPHONE
     if presupuesto_max > 0:
         modelos_posibles = {
             x["modelo"] for x in precios
-            if (x["precio_venta"] - margen_min) <= presupuesto_max or x["precio_venta"] <= presupuesto_max + 150
+            if (x["precio_venta"] - margen_min) <= presupuesto_max or x["precio_venta"] <= presupuesto_max + 200
         }
         return sorted({m.split()[0] + " " + m.split()[1] for m in modelos_posibles if len(m.split()) >= 2}, reverse=True)
     return sorted({m["modelo"].split()[0] + " " + m["modelo"].split()[1] for m in precios if len(m["modelo"].split()) >= 2}, reverse=True)
@@ -328,14 +278,14 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
     texto = limpiar(f"{titulo} {desc}")
 
     blacklist = [limpiar(w) for w in cfg.get("blacklist", [])]
-    if any(p in texto for p in blacklist):
+    if any(p and p in texto for p in blacklist):
         return False
 
-    dist = obtener_distancia_item(item)
-    if dist is not None and dist > 25 and not permite_envio(item):
+    dist_filtro = obtener_distancia_item(item)
+    if dist_filtro is not None and dist_filtro > 25 and not permite_envio(item):
         return False
-        
-    precios = cfg.get("precios", [])
+
+    precios = cfg.get("precios") or TABLA_IPHONE
     nombres_modelos = sorted({x["modelo"] for x in precios}, key=len, reverse=True)
     modelo = next((m for m in nombres_modelos if limpiar(m) in texto), None)
     if not modelo:
@@ -375,10 +325,14 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
     envio = not local
     coste_real = precio + (20 if envio else 0)
 
+    tope_final, venta_ajustada, defectos = calcular_tope_compra(fila, texto, margen_min)
+
     if presupuesto_max > 0 and coste_real > presupuesto_max:
         return False
+    if coste_real > tope_final:
+        return False
 
-    beneficio = fila["precio_venta"] - coste_real
+    beneficio = venta_ajustada - coste_real
     if beneficio < margen_min:
         return False
 
@@ -386,20 +340,22 @@ def evaluar_item(item, cfg, db, presupuesto_max, margen_min):
     url = f"https://es.wallapop.com/item/{slug}"
     nota_gb = " [GB no especificados - base]" if inferido else ""
     nota_envio = "Envío +20 € incluido" if envio else "En mano Málaga"
+    nota_def = f"\nDesperfectos: {', '.join(defectos)}" if defectos else ""
     ubicacion_txt = f"{ciudad} ({dist:.1f} km desde 29004)" if dist is not None else ciudad
 
     mensaje = (
         f"{modelo} {gb} GB{nota_gb}\n"
         f"Coste en tu casa: {coste_real:.0f} € ({nota_envio})\n"
-        f"Venta asegurada: {fila['precio_venta']} €\n"
-        f"BENEFICIO LIMPIO: +{beneficio:.0f} €\n"
+        f"Venta ajustada: {venta_ajustada:.0f} € (Tope compra: {tope_final:.0f} €)\n"
+        f"BENEFICIO LIMPIO: +{beneficio:.0f} €{nota_def}\n"
         f"Ubicación: {ubicacion_txt}\n"
         f"{url}"
     )
 
     titulo_push = f"[{dist:.1f} km] {modelo} (+{beneficio:.0f} EUR)" if dist is not None else f"{modelo} (+{beneficio:.0f} EUR)"
+    topic_ip = cfg.get("ntfy_topic", "iphone_wallapop_rafaparrra")
 
-    if enviar_ntfy(cfg["ntfy_topic"], mensaje, titulo_push, url):
+    if enviar_ntfy(topic_ip, mensaje, titulo_push, url):
         db.execute("INSERT OR IGNORE INTO vistos(id) VALUES (?)", (ad_id,))
         db.commit()
         dist_txt = f"{dist:.1f} km" if dist is not None else "? km"
@@ -428,7 +384,7 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         db.close()
         resumen = f"Configuración aplicada (Max {presupuesto_max:.0f}€ | Margen {margen_min:.0f}€). Sin búsqueda."
         print(resumen)
-        enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar finalizado", priority="default", tags="gear")
+        enviar_ntfy(cfg.get("ntfy_cmd_topic", "radar_logs_rafaparrra"), resumen, titulo_push="Radar finalizado", priority="default", tags="gear")
         return
 
     busquedas = obtener_busquedas(cfg, presupuesto_max, margen_min)
@@ -483,7 +439,7 @@ def ejecutar_pasada(modo, presupuesto_input, margen_input, minutos_vigilancia):
         f"{total_revisados} revisados | {total_chollos} chollos enviados."
     )
     print(resumen)
-    enviar_ntfy(cfg["ntfy_cmd_topic"], resumen, titulo_push="Radar finalizado", priority="default", tags="white_check_mark")
+    enviar_ntfy(cfg.get("ntfy_cmd_topic", "radar_logs_rafaparrra"), resumen, titulo_push="Radar finalizado", priority="default", tags="white_check_mark")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
